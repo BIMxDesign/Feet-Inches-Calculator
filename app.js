@@ -91,6 +91,37 @@ const MathEngine = {
   },
 
   /**
+   * Format dimension result with exact fractional or decimal precision (unrounded)
+   */
+  formatFeetInchesExact(totalInches) {
+    const isNegative = totalInches < 0;
+    const absInches = Math.abs(totalInches);
+
+    // If matches a clean fraction up to 64ths
+    const fit64 = this.toFeetInchesFraction(totalInches, 64);
+    if (fit64.isExact) {
+      return this.formatFeetInches(fit64);
+    }
+
+    // Otherwise, format with exact decimal inches
+    const sign = isNegative ? '-' : '';
+    let feet = Math.floor(absInches / 12);
+    let remInches = absInches - (feet * 12);
+
+    let decStr = remInches.toFixed(4).replace(/\.?0+$/, '');
+    if (decStr === '12') {
+      feet += 1;
+      decStr = '0';
+    }
+
+    if (feet === 0 && (decStr === '0' || decStr === '')) {
+      return `0′ 0″`;
+    }
+
+    return `${sign}${feet}′ ${decStr}″`;
+  },
+
+  /**
    * Format total inches to fractional inches: e.g. "177 5/16″"
    */
   formatTotalInchesFrac(totalInches, maxDenom = 16) {
@@ -111,6 +142,20 @@ const MathEngine = {
     const sign = isNegative ? '-' : '';
     const fracStr = reduced.num > 0 ? ` ${reduced.num}/${reduced.den}` : '';
     return `${sign}${whole}${fracStr}″`;
+  },
+
+  /**
+   * Format total inches to exact fractional or decimal representation
+   */
+  formatTotalInchesExact(totalInches) {
+    const fit64 = this.toFeetInchesFraction(totalInches, 64);
+    if (fit64.isExact) {
+      return this.formatTotalInchesFrac(totalInches, 64);
+    }
+    const isNegative = totalInches < 0;
+    const sign = isNegative ? '-' : '';
+    const decStr = Math.abs(totalInches).toFixed(4).replace(/\.?0+$/, '');
+    return `${sign}${decStr}″`;
   },
 
   /**
@@ -248,7 +293,8 @@ const AppState = {
     expression: '0′ 0″',
     scale: 48, // 1/4" = 1'-0"
     currentUnitDisplay: 0, // 0: Ft-In-Frac, 1: Dec Ft, 2: Total In, 3: Metric mm, 4: Meters
-    currentInputToken: ''
+    currentInputToken: '',
+    precisionMode: 'exact' // 'exact' or 'rounded'
   },
 
   load() {
@@ -270,6 +316,9 @@ const AppState = {
 
       const savedSubMode = localStorage.getItem('wincalc_calc_submode');
       if (savedSubMode) this.lastSubMode = savedSubMode;
+
+      const savedPMode = localStorage.getItem('wincalc_arch_precision_mode');
+      if (savedPMode) this.arch.precisionMode = savedPMode;
 
       const savedHistOpen = localStorage.getItem('wincalc_history_open');
       if (savedHistOpen !== null) {
@@ -700,7 +749,10 @@ const StandardCalc = {
 // Specialized for Architectural Practices, Blueprints & Site Measurements
 // ==========================================================================
 const FeetInchesCalc = {
+  precisionMode: 'exact', // 'exact' or 'rounded'
+
   init() {
+    this.precisionMode = AppState.arch.precisionMode || 'exact';
     this.displayEl = document.getElementById('archDisplay');
     this.exprEl = document.getElementById('archExpression');
     this.exactBadgeEl = document.getElementById('archExactBadge');
@@ -736,21 +788,30 @@ const FeetInchesCalc = {
     if (this.exactBadgeEl) {
       this.exactBadgeEl.addEventListener('click', (e) => {
         e.stopPropagation();
-        const precisions = [1, 2, 4, 8, 16, 32, 64];
-        const curIdx = precisions.indexOf(AppState.precision || 16);
-        const nextPrec = precisions[(curIdx + 1) % precisions.length];
-        AppState.precision = nextPrec;
-        AppState.save();
-        const pSetting = document.getElementById('settingPrecision');
-        if (pSetting) pSetting.value = String(nextPrec);
-        this.updateArchitectDisplay();
-        SoundEngine.playClick();
-        const nextPrecStr = nextPrec === 1 ? '1″' : `1/${nextPrec}″`;
-        showToast(`Precision set to ${nextPrecStr}`);
+        this.toggleExactMode();
       });
     }
 
     this.updateArchitectDisplay();
+  },
+
+  toggleExactMode() {
+    this.precisionMode = (this.precisionMode === 'exact') ? 'rounded' : 'exact';
+    AppState.arch.precisionMode = this.precisionMode;
+    try {
+      localStorage.setItem('wincalc_arch_precision_mode', this.precisionMode);
+    } catch (e) {}
+
+    SoundEngine.playClick();
+    this.updateArchitectDisplay();
+
+    const pVal = AppState.precision || 16;
+    const precisionStr = pVal === 1 ? '1″' : `1/${pVal}″`;
+    if (this.precisionMode === 'exact') {
+      showToast('Switched to EXACT dimension');
+    } else {
+      showToast(`Switched to ROUNDED TO ${precisionStr}`);
+    }
   },
 
   handleKey(key) {
@@ -994,16 +1055,25 @@ const FeetInchesCalc = {
 
   updateArchitectDisplay() {
     const inches = AppState.arch.totalInches;
-    const fit = MathEngine.toFeetInchesFraction(inches, AppState.precision);
+    const pVal = AppState.precision || 16;
+    const precisionStr = pVal === 1 ? '1″' : `1/${pVal}″`;
+    const isExactMode = (this.precisionMode === 'exact');
 
-    // Primary Display based on user preference
+    // Calculate both exact and rounded representations
+    const fitRounded = MathEngine.toFeetInchesFraction(inches, pVal);
+    const textExact = MathEngine.formatFeetInchesExact(inches);
+    const textRounded = MathEngine.formatFeetInches(fitRounded);
+
+    // Primary Display based on user preference and exact/rounded mode
     if (this.displayEl) {
       switch (AppState.arch.currentUnitDisplay) {
         case 1: // Dec Feet
           this.displayEl.textContent = `${(inches / 12).toFixed(4)} ft`;
           break;
         case 2: // Total In
-          this.displayEl.textContent = MathEngine.formatTotalInchesFrac(inches, AppState.precision);
+          this.displayEl.textContent = isExactMode
+            ? MathEngine.formatTotalInchesExact(inches)
+            : MathEngine.formatTotalInchesFrac(inches, pVal);
           break;
         case 3: // Metric mm
           this.displayEl.textContent = `${(inches * 25.4).toFixed(1)} mm`;
@@ -1012,7 +1082,7 @@ const FeetInchesCalc = {
           this.displayEl.textContent = `${(inches * 0.0254).toFixed(3)} m`;
           break;
         default: // Ft-In-Fraction
-          this.displayEl.textContent = MathEngine.formatFeetInches(fit);
+          this.displayEl.textContent = isExactMode ? textExact : textRounded;
           break;
       }
     }
@@ -1020,8 +1090,11 @@ const FeetInchesCalc = {
     if (this.exprEl) {
       if (AppState.arch.currentInputToken) {
         if (AppState.arch.operator && AppState.arch.accumulator !== null) {
-          const accFit = MathEngine.toFeetInchesFraction(AppState.arch.accumulator, AppState.precision);
-          this.exprEl.textContent = `${MathEngine.formatFeetInches(accFit)} ${AppState.arch.operator} ${AppState.arch.currentInputToken}`;
+          const accFit = MathEngine.toFeetInchesFraction(AppState.arch.accumulator, pVal);
+          const accText = isExactMode
+            ? MathEngine.formatFeetInchesExact(AppState.arch.accumulator)
+            : MathEngine.formatFeetInches(accFit);
+          this.exprEl.textContent = `${accText} ${AppState.arch.operator} ${AppState.arch.currentInputToken}`;
         } else {
           this.exprEl.textContent = AppState.arch.currentInputToken;
         }
@@ -1031,11 +1104,15 @@ const FeetInchesCalc = {
     }
 
     if (this.exactBadgeEl) {
-      const pVal = AppState.precision || 16;
-      const precisionStr = pVal === 1 ? '1″' : `1/${pVal}″`;
-      this.exactBadgeEl.textContent = fit.isExact ? 'EXACT' : `ROUNDED TO ${precisionStr}`;
-      this.exactBadgeEl.className = `accuracy-badge ${fit.isExact ? 'exact' : 'approx'}`;
-      this.exactBadgeEl.title = fit.isExact ? 'Exact fraction (Click to toggle precision)' : `Rounded to nearest ${precisionStr} from Settings (Click to toggle precision)`;
+      if (isExactMode) {
+        this.exactBadgeEl.textContent = 'EXACT';
+        this.exactBadgeEl.className = 'accuracy-badge exact';
+        this.exactBadgeEl.title = `Displaying EXACT dimension. Click to cycle to ROUNDED TO ${precisionStr}`;
+      } else {
+        this.exactBadgeEl.textContent = `ROUNDED TO ${precisionStr}`;
+        this.exactBadgeEl.className = 'accuracy-badge approx';
+        this.exactBadgeEl.title = `Displaying dimension ROUNDED TO ${precisionStr}. Click to cycle to EXACT`;
+      }
     }
 
     // Secondary Conversions Strip (Line 1: Imperial, Line 2: Metric)
