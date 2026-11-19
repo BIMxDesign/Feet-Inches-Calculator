@@ -292,6 +292,7 @@ const AppState = {
     operator: null,
     expression: '0′ 0″',
     scale: 48, // 1/4" = 1'-0"
+    studSpacing: 16, // 16, 24, 12, 19.2, or 0 (off)
     currentUnitDisplay: 0, // 0: Ft-In-Frac, 1: Dec Ft, 2: Total In, 3: Metric mm, 4: Meters
     currentInputToken: '',
     precisionMode: 'exact' // 'exact' or 'rounded'
@@ -320,6 +321,9 @@ const AppState = {
       const savedPMode = localStorage.getItem('wincalc_arch_precision_mode');
       if (savedPMode) this.arch.precisionMode = savedPMode;
 
+      const savedStud = localStorage.getItem('wincalc_stud_spacing');
+      if (savedStud !== null) this.arch.studSpacing = parseFloat(savedStud);
+
       const savedHistOpen = localStorage.getItem('wincalc_history_open');
       if (savedHistOpen !== null) {
         this.isHistoryPanelOpen = savedHistOpen === 'true';
@@ -338,6 +342,9 @@ const AppState = {
       localStorage.setItem('wincalc_last_mode', this.currentMode);
       if (this.lastSubMode) {
         localStorage.setItem('wincalc_calc_submode', this.lastSubMode);
+      }
+      if (this.arch.studSpacing !== undefined) {
+        localStorage.setItem('wincalc_stud_spacing', this.arch.studSpacing);
       }
       localStorage.setItem('wincalc_history', JSON.stringify(this.history.slice(0, 50)));
       localStorage.setItem('wincalc_memory', JSON.stringify(this.memory.slice(0, 20)));
@@ -764,6 +771,7 @@ const FeetInchesCalc = {
     this.mEl = document.getElementById('archM');
     this.paperDimEl = document.getElementById('archPaperDim');
     this.scaleSelectEl = document.getElementById('archScaleSelect');
+    this.studSelectEl = document.getElementById('archStudSelect');
     this.tapeWidgetEl = document.getElementById('archTapeWidget');
     this.canvasEl = document.getElementById('archTapeCanvas');
 
@@ -774,12 +782,26 @@ const FeetInchesCalc = {
       });
     }
 
+    if (this.studSelectEl) {
+      if (AppState.arch.studSpacing !== undefined) {
+        this.studSelectEl.value = String(AppState.arch.studSpacing);
+      }
+      this.studSelectEl.addEventListener('change', (e) => {
+        AppState.arch.studSpacing = parseFloat(e.target.value);
+        AppState.save();
+        this.updateStudLegend();
+        this.renderTape();
+      });
+      this.updateStudLegend();
+    }
+
     const toggleTapeBtn = document.getElementById('toggleTapeBtn');
     if (toggleTapeBtn) {
       toggleTapeBtn.addEventListener('click', () => {
         if (this.tapeWidgetEl) {
           const isHidden = this.tapeWidgetEl.style.display === 'none';
           this.tapeWidgetEl.style.display = isHidden ? 'block' : 'none';
+          toggleTapeBtn.classList.toggle('active', isHidden);
           if (isHidden) this.renderTape();
         }
       });
@@ -793,6 +815,29 @@ const FeetInchesCalc = {
     }
 
     this.updateArchitectDisplay();
+  },
+
+  updateStudLegend() {
+    const legendTextEl = document.getElementById('tapeStudLegendText');
+    const legendDotEl = document.querySelector('#tapeStudLegend .dot.stud');
+    if (!legendTextEl) return;
+    const spacing = AppState.arch.studSpacing !== undefined ? AppState.arch.studSpacing : 16;
+    if (spacing === 16) {
+      legendTextEl.textContent = '16″ Framing Stud';
+      if (legendDotEl) { legendDotEl.style.display = 'inline-block'; legendDotEl.style.background = '#ef4444'; }
+    } else if (spacing === 24) {
+      legendTextEl.textContent = '24″ Framing Stud';
+      if (legendDotEl) { legendDotEl.style.display = 'inline-block'; legendDotEl.style.background = '#ef4444'; }
+    } else if (spacing === 12) {
+      legendTextEl.textContent = '12″ Framing Stud';
+      if (legendDotEl) { legendDotEl.style.display = 'inline-block'; legendDotEl.style.background = '#ef4444'; }
+    } else if (spacing === 19.2) {
+      legendTextEl.textContent = '19.2″ Truss Mark (Black Diamond)';
+      if (legendDotEl) { legendDotEl.style.display = 'inline-block'; legendDotEl.style.background = '#111827'; }
+    } else {
+      legendTextEl.textContent = 'Stud Marks (Off)';
+      if (legendDotEl) legendDotEl.style.display = 'none';
+    }
   },
 
   toggleExactMode() {
@@ -1172,20 +1217,10 @@ const FeetInchesCalc = {
     ctx.fillStyle = '#181d24';
     ctx.strokeStyle = '#181d24';
 
+    const studSpacing = AppState.arch.studSpacing !== undefined ? AppState.arch.studSpacing : 16;
+
     for (let inch = Math.floor(startInch); inch <= Math.ceil(endInch); inch++) {
       const x = (inch - startInch) * ppi;
-
-      // 16" on-center stud mark indicator
-      if (inch > 0 && inch % 16 === 0) {
-        ctx.fillStyle = '#ef4444';
-        ctx.beginPath();
-        ctx.arc(x, 16, 7, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 9px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('16', x, 19.5);
-      }
 
       // Foot marker
       if (inch > 0 && inch % 12 === 0) {
@@ -1194,25 +1229,84 @@ const FeetInchesCalc = {
         ctx.fillStyle = '#000000';
         ctx.font = 'bold 12px sans-serif';
         ctx.textAlign = 'center';
+        ctx.textBaseline = 'alphabetic';
         ctx.fillText(`${inch / 12} FT`, x, height - 12);
-        continue;
-      }
+      } else {
+        // Inch tick
+        ctx.fillStyle = '#181d24';
+        ctx.fillRect(x - 0.75, 4, 1.5, 26);
 
-      // Inch tick
-      ctx.fillStyle = '#181d24';
-      ctx.fillRect(x - 0.75, 4, 1.5, 26);
-      ctx.font = 'bold 11px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(String(inch), x, 42);
+        // Inch number: Check if too long and starts to overlap with adjacent numbers
+        const str = String(inch);
+        ctx.font = 'bold 11px sans-serif';
+        const numWidth = ctx.measureText(str).width;
+        // Turn to vertical alignment when numbers are 3 or more digits (e.g. 100, 584) or would overlap
+        const isVertical = str.length >= 3 || numWidth > (ppi - 6);
+
+        if (isVertical) {
+          ctx.save();
+          ctx.translate(x, 34);
+          ctx.rotate(Math.PI / 2);
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.font = 'bold 10px sans-serif';
+          ctx.fillStyle = '#181d24';
+          ctx.fillText(str, 0, 0);
+          ctx.restore();
+        } else {
+          ctx.font = 'bold 11px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'alphabetic';
+          ctx.fillStyle = '#181d24';
+          ctx.fillText(str, x, 42);
+        }
+      }
 
       // Fractions (1/2, 1/4, 1/8)
       const halfX = x + ppi * 0.5;
+      ctx.fillStyle = '#181d24';
       ctx.fillRect(halfX - 0.5, 4, 1, 18);
 
       const q1X = x + ppi * 0.25;
       const q3X = x + ppi * 0.75;
       ctx.fillRect(q1X - 0.5, 4, 1, 12);
       ctx.fillRect(q3X - 0.5, 4, 1, 12);
+    }
+
+    // Framing Stud Indicators (drawn based on active studSpacing)
+    if (studSpacing > 0) {
+      const minS = Math.max(1, Math.ceil(startInch / studSpacing));
+      const maxS = Math.floor(endInch / studSpacing);
+      for (let s = minS; s <= maxS; s++) {
+        const studInch = s * studSpacing;
+        const sx = (studInch - startInch) * ppi;
+
+        // Skip if exact foot marker (so foot marker stays clean)
+        if (Math.abs(studInch % 12) < 0.001) continue;
+
+        if (Math.abs(studSpacing - 19.2) < 0.05) {
+          // Black Diamond mark for 19.2" truss layout
+          ctx.fillStyle = '#111827';
+          ctx.beginPath();
+          ctx.moveTo(sx, 8);
+          ctx.lineTo(sx + 5.5, 15);
+          ctx.lineTo(sx, 22);
+          ctx.lineTo(sx - 5.5, 15);
+          ctx.closePath();
+          ctx.fill();
+        } else {
+          // Red circle mark with spacing number
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath();
+          ctx.arc(sx, 16, 7.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 9px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(Math.round(studSpacing)), sx, 16.5);
+        }
+      }
     }
 
     // Target Marker in the Center
@@ -1224,7 +1318,7 @@ const FeetInchesCalc = {
     ctx.lineTo(targetX, height);
     ctx.stroke();
 
-    // Red Arrow Head
+    // Blue Arrow Head
     ctx.fillStyle = '#2563eb';
     ctx.beginPath();
     ctx.moveTo(targetX - 6, 0);
