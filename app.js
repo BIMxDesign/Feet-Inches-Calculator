@@ -1,0 +1,2960 @@
+/**
+ * WINDOWS 11 CALCULATOR - ARCHITECT & FRACTIONAL PWA
+ * Complete Standard, Feet & Inches, Scientific, Area/Volume Takeoff, Scales & Converters
+ */
+
+// ==========================================================================
+// 1. MATHEMATICAL ENGINE & ARCHITECT FRACTIONAL UTILITIES
+// ==========================================================================
+const MathEngine = {
+  gcd(a, b) {
+    a = Math.abs(a);
+    b = Math.abs(b);
+    while (b) {
+      const t = b;
+      b = a % b;
+      a = t;
+    }
+    return a;
+  },
+
+  reduceFraction(numerator, denominator) {
+    if (numerator === 0 || denominator === 0) {
+      return { num: 0, den: 1 };
+    }
+    const d = this.gcd(numerator, denominator);
+    return {
+      num: numerator / d,
+      den: denominator / d
+    };
+  },
+
+  /**
+   * Convert total decimal inches into feet, whole inches, and simplified fraction
+   */
+  toFeetInchesFraction(totalInches, maxDenom = 16) {
+    const isNegative = totalInches < 0;
+    let absInches = Math.abs(totalInches);
+
+    const totalUnits = Math.round(absInches * maxDenom);
+    const roundedInches = totalUnits / maxDenom;
+    const diff = Math.abs(absInches - roundedInches);
+    const isExact = diff < 0.0001;
+
+    let feet = Math.floor(roundedInches / 12);
+    let remInches = roundedInches - (feet * 12);
+    let wholeInches = Math.floor(remInches);
+    let fracPart = remInches - wholeInches;
+
+    let num = Math.round(fracPart * maxDenom);
+    let den = maxDenom;
+
+    if (num === den) {
+      wholeInches += 1;
+      num = 0;
+      if (wholeInches === 12) {
+        feet += 1;
+        wholeInches = 0;
+      }
+    }
+
+    const reduced = this.reduceFraction(num, den);
+
+    return {
+      isNegative,
+      feet,
+      inches: wholeInches,
+      num: reduced.num,
+      den: reduced.den,
+      rawInches: totalInches,
+      roundedInches: isNegative ? -roundedInches : roundedInches,
+      isExact,
+      diff
+    };
+  },
+
+  /**
+   * Format dimension result into standard text string: e.g. "14′ 9 5/16″"
+   */
+  formatFeetInches(fit) {
+    const sign = fit.isNegative ? '-' : '';
+    let fracStr = '';
+    if (fit.num > 0) {
+      fracStr = ` ${fit.num}/${fit.den}`;
+    }
+
+    if (fit.feet === 0 && fit.inches === 0 && fit.num === 0) {
+      return `0′ 0″`;
+    }
+
+    return `${sign}${fit.feet}′ ${fit.inches}${fracStr}″`;
+  },
+
+  /**
+   * Format total inches to fractional inches: e.g. "177 5/16″"
+   */
+  formatTotalInchesFrac(totalInches, maxDenom = 16) {
+    const isNegative = totalInches < 0;
+    const absInches = Math.abs(totalInches);
+    const totalUnits = Math.round(absInches * maxDenom);
+    const roundedInches = totalUnits / maxDenom;
+    let whole = Math.floor(roundedInches);
+    let fracPart = roundedInches - whole;
+    let num = Math.round(fracPart * maxDenom);
+    let den = maxDenom;
+
+    if (num === den) {
+      whole += 1;
+      num = 0;
+    }
+    const reduced = this.reduceFraction(num, den);
+    const sign = isNegative ? '-' : '';
+    const fracStr = reduced.num > 0 ? ` ${reduced.num}/${reduced.den}` : '';
+    return `${sign}${whole}${fracStr}″`;
+  },
+
+  /**
+   * Parse natural strings: e.g. "12' 4 3/8\"", "12-4-3/8", "150 cm", "2.5 m"
+   */
+  parseDimension(str) {
+    if (!str || typeof str !== 'string') return 0;
+    const trimmed = str.trim().toLowerCase();
+    if (!trimmed) return 0;
+
+    // Metric conversions
+    const mmMatch = trimmed.match(/^([0-9.]+)\s*mm$/);
+    if (mmMatch) return parseFloat(mmMatch[1]) / 25.4;
+
+    const cmMatch = trimmed.match(/^([0-9.]+)\s*cm$/);
+    if (cmMatch) return parseFloat(cmMatch[1]) / 2.54;
+
+    const mMatch = trimmed.match(/^([0-9.]+)\s*m$/);
+    if (mMatch) return (parseFloat(mMatch[1]) * 1000) / 25.4;
+
+    // Hyphenated carpenter: "12-4-3/8"
+    const dashMatch = trimmed.match(/^(\d+)[\s-]+(\d+)[\s-]+(\d+)\/(\d+)["'']?$/);
+    if (dashMatch) {
+      const ft = parseInt(dashMatch[1], 10);
+      const inc = parseInt(dashMatch[2], 10);
+      const frac = parseInt(dashMatch[3], 10) / parseInt(dashMatch[4], 10);
+      return ft * 12 + inc + frac;
+    }
+
+    let totalInches = 0;
+    let s = trimmed.replace(/"/g, ' in ').replace(/'/g, ' ft ').replace(/′/g, ' ft ').replace(/″/g, ' in ');
+
+    const ftMatch = s.match(/([0-9.]+)\s*(?:ft|feet|foot)/);
+    if (ftMatch) {
+      totalInches += parseFloat(ftMatch[1]) * 12;
+      s = s.replace(ftMatch[0], ' ');
+    }
+
+    const fracMatch = s.match(/(\d+)\s*\/\s*(\d+)/);
+    if (fracMatch) {
+      const den = parseInt(fracMatch[2], 10);
+      if (den !== 0) {
+        totalInches += parseInt(fracMatch[1], 10) / den;
+      }
+      s = s.replace(fracMatch[0], ' ');
+    }
+
+    const inMatch = s.match(/([0-9.]+)\s*(?:in|inches|inch)?/);
+    if (inMatch && inMatch[1] && !isNaN(parseFloat(inMatch[1]))) {
+      totalInches += parseFloat(inMatch[1]);
+    }
+
+    if (totalInches === 0 && !isNaN(parseFloat(trimmed))) {
+      return parseFloat(trimmed);
+    }
+
+    return totalInches;
+  }
+};
+
+// ==========================================================================
+// 2. SOUND SYNTHESIZER (TACTILE JOB-SITE AUDIO)
+// ==========================================================================
+const SoundEngine = {
+  audioCtx: null,
+  enabled: true,
+
+  init() {
+    try {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (AudioContext) {
+        this.audioCtx = new AudioContext();
+      }
+    } catch (e) {
+      // AudioContext not available
+    }
+  },
+
+  playClick() {
+    if (!this.enabled) return;
+    if (!this.audioCtx) this.init();
+    if (!this.audioCtx) return;
+
+    if (this.audioCtx.state === 'suspended') {
+      this.audioCtx.resume();
+    }
+
+    try {
+      const osc = this.audioCtx.createOscillator();
+      const gain = this.audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(600, this.audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(150, this.audioCtx.currentTime + 0.025);
+
+      gain.gain.setValueAtTime(0.04, this.audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + 0.025);
+
+      osc.connect(gain);
+      gain.connect(this.audioCtx.destination);
+      osc.start();
+      osc.stop(this.audioCtx.currentTime + 0.028);
+    } catch (e) {
+      // Ignore audio error
+    }
+  }
+};
+
+// ==========================================================================
+// 3. APPLICATION STATE & STORAGE
+// ==========================================================================
+const AppState = {
+  currentMode: 'standard', // 'standard', 'feet-inches', 'scientific', 'date-calc', etc.
+  lastSubMode: null, // 'standard', 'scientific', 'architectural'
+  precision: 16, // max denominator (2, 4, 8, 16, 32, 64)
+  theme: 'light',
+  history: [],
+  memory: [],
+  isHistoryPanelOpen: true,
+
+  // Standard Calc State
+  std: {
+    currentVal: '0',
+    previousVal: null,
+    operator: null,
+    expression: '',
+    shouldResetDisplay: false,
+    hasDecimal: false
+  },
+
+  // Feet & Inches Calc State
+  arch: {
+    totalInches: 0,
+    accumulator: null,
+    operator: null,
+    expression: '0′ 0″',
+    scale: 48, // 1/4" = 1'-0"
+    currentUnitDisplay: 0, // 0: Ft-In-Frac, 1: Dec Ft, 2: Total In, 3: Metric mm, 4: Meters
+    currentInputToken: ''
+  },
+
+  load() {
+    try {
+      const savedTheme = localStorage.getItem('wincalc_theme');
+      if (savedTheme) this.theme = savedTheme;
+
+      const savedPrecision = localStorage.getItem('wincalc_precision');
+      if (savedPrecision) this.precision = parseInt(savedPrecision, 10);
+
+      const savedHistory = localStorage.getItem('wincalc_history');
+      if (savedHistory) this.history = JSON.parse(savedHistory);
+
+      const savedMemory = localStorage.getItem('wincalc_memory');
+      if (savedMemory) this.memory = JSON.parse(savedMemory);
+
+      const savedMode = localStorage.getItem('wincalc_last_mode');
+      if (savedMode) this.currentMode = savedMode;
+
+      const savedSubMode = localStorage.getItem('wincalc_calc_submode');
+      if (savedSubMode) this.lastSubMode = savedSubMode;
+
+      const savedHistOpen = localStorage.getItem('wincalc_history_open');
+      if (savedHistOpen !== null) {
+        this.isHistoryPanelOpen = savedHistOpen === 'true';
+      } else {
+        this.isHistoryPanelOpen = window.innerWidth > 820;
+      }
+    } catch (e) {
+      console.warn('Storage read error', e);
+    }
+  },
+
+  save() {
+    try {
+      localStorage.setItem('wincalc_theme', this.theme);
+      localStorage.setItem('wincalc_precision', this.precision);
+      localStorage.setItem('wincalc_last_mode', this.currentMode);
+      if (this.lastSubMode) {
+        localStorage.setItem('wincalc_calc_submode', this.lastSubMode);
+      }
+      localStorage.setItem('wincalc_history', JSON.stringify(this.history.slice(0, 50)));
+      localStorage.setItem('wincalc_memory', JSON.stringify(this.memory.slice(0, 20)));
+    } catch (e) {
+      console.warn('Storage write error', e);
+    }
+  }
+};
+
+// ==========================================================================
+// 4. STANDARD CALCULATOR CONTROLLER (Matches Screenshot 1 & Expandable Sci)
+// ==========================================================================
+const StandardCalc = {
+  isScientificAlongside: false,
+  angleMode: 'DEG', // 'DEG' or 'RAD'
+  isSecondMode: false,
+
+  init() {
+    this.displayEl = document.getElementById('stdDisplay');
+    this.exprEl = document.getElementById('stdExpression');
+    this.btnMC = document.getElementById('btnMC');
+    this.btnMR = document.getElementById('btnMR');
+    this.headerToggleBtn = document.getElementById('headerSciToggleBtn');
+    this.barToggleBtn = document.getElementById('btnToggleSciInBar');
+    this.sciPanel = document.getElementById('stdSciAlongsidePanel');
+    this.angleToggleBtn = document.getElementById('stdAngleToggleBtn');
+    this.secondToggleBtn = document.getElementById('std2ndToggleBtn');
+
+    // Toggle Scientific Alongside handlers
+    this.barToggleBtn?.addEventListener('click', () => this.toggleScientificAlongside());
+
+    // Angle Mode Toggle
+    this.angleToggleBtn?.addEventListener('click', () => {
+      this.angleMode = this.angleMode === 'DEG' ? 'RAD' : 'DEG';
+      if (this.angleToggleBtn) this.angleToggleBtn.textContent = this.angleMode;
+    });
+
+    // 2nd Functions Toggle
+    this.secondToggleBtn?.addEventListener('click', () => {
+      this.isSecondMode = !this.isSecondMode;
+      this.secondToggleBtn?.classList.toggle('active', this.isSecondMode);
+      const btnSin = document.getElementById('btnSin');
+      const btnCos = document.getElementById('btnCos');
+      const btnTan = document.getElementById('btnTan');
+      if (btnSin) btnSin.textContent = this.isSecondMode ? 'sin⁻¹' : 'sin';
+      if (btnCos) btnCos.textContent = this.isSecondMode ? 'cos⁻¹' : 'cos';
+      if (btnTan) btnTan.textContent = this.isSecondMode ? 'tan⁻¹' : 'tan';
+    });
+
+    // Scientific grid button clicks
+    const sciGrid = document.querySelector('.std-sci-grid');
+    if (sciGrid) {
+      sciGrid.addEventListener('click', (e) => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        const fn = btn.dataset.sciFn;
+        if (fn) this.handleScientificFn(fn);
+      });
+    }
+
+    this.updateDisplay();
+    this.updateMemoryButtons();
+  },
+
+  setScientific(isSci) {
+    this.isScientificAlongside = isSci;
+    if (this.sciPanel) {
+      this.sciPanel.style.display = isSci ? 'flex' : 'none';
+    }
+    if (this.barToggleBtn) {
+      this.barToggleBtn.classList.toggle('active', isSci);
+      this.barToggleBtn.textContent = isSci ? '🧮 Std' : '🔬 Sci';
+    }
+  },
+
+  toggleScientificAlongside() {
+    this.setScientific(!this.isScientificAlongside);
+    CalculatorModeSwitcher.setSubMode(this.isScientificAlongside ? 'scientific' : 'standard');
+  },
+
+  handleScientificFn(fn) {
+    SoundEngine.playClick();
+    const current = parseFloat(AppState.std.currentVal) || 0;
+
+    switch (fn) {
+      case 'sin':
+        if (this.isSecondMode) {
+          const val = this.angleMode === 'DEG' ? (Math.asin(current) * 180) / Math.PI : Math.asin(current);
+          this.applyUnaryResult(`asin(${current})`, val);
+        } else {
+          const rad = this.angleMode === 'DEG' ? (current * Math.PI) / 180 : current;
+          this.applyUnaryResult(`sin(${current})`, Math.sin(rad));
+        }
+        break;
+      case 'cos':
+        if (this.isSecondMode) {
+          const val = this.angleMode === 'DEG' ? (Math.acos(current) * 180) / Math.PI : Math.acos(current);
+          this.applyUnaryResult(`acos(${current})`, val);
+        } else {
+          const rad = this.angleMode === 'DEG' ? (current * Math.PI) / 180 : current;
+          this.applyUnaryResult(`cos(${current})`, Math.cos(rad));
+        }
+        break;
+      case 'tan':
+        if (this.isSecondMode) {
+          const val = this.angleMode === 'DEG' ? (Math.atan(current) * 180) / Math.PI : Math.atan(current);
+          this.applyUnaryResult(`atan(${current})`, val);
+        } else {
+          const rad = this.angleMode === 'DEG' ? (current * Math.PI) / 180 : current;
+          this.applyUnaryResult(`tan(${current})`, Math.tan(rad));
+        }
+        break;
+      case 'pi':
+        AppState.std.currentVal = String(Number(Math.PI.toFixed(10)));
+        AppState.std.shouldResetDisplay = true;
+        this.updateDisplay();
+        break;
+      case 'e':
+        AppState.std.currentVal = String(Number(Math.E.toFixed(10)));
+        AppState.std.shouldResetDisplay = true;
+        this.updateDisplay();
+        break;
+      case 'pow':
+        this.handleOperator('^');
+        break;
+      case 'log':
+        if (current > 0) this.applyUnaryResult(`log(${current})`, Math.log10(current));
+        break;
+      case 'ln':
+        if (current > 0) this.applyUnaryResult(`ln(${current})`, Math.log(current));
+        break;
+      case 'exp':
+        this.handleOperator('E');
+        break;
+      case 'mod':
+        this.handleOperator('mod');
+        break;
+      case 'fact':
+        if (current >= 0 && current <= 100) {
+          let f = 1;
+          for (let i = 2; i <= Math.floor(current); i++) f *= i;
+          this.applyUnaryResult(`fact(${current})`, f);
+        }
+        break;
+      case 'abs':
+        this.applyUnaryResult(`abs(${current})`, Math.abs(current));
+        break;
+      case 'square':
+        this.applyUnaryResult(`sqr(${current})`, current * current);
+        break;
+      case 'sqrt':
+        if (current >= 0) this.applyUnaryResult(`√(${current})`, Math.sqrt(current));
+        break;
+      case 'cbrt':
+        this.applyUnaryResult(`∛(${current})`, Math.cbrt(current));
+        break;
+      case 'asin': {
+        const val = this.angleMode === 'DEG' ? (Math.asin(current) * 180) / Math.PI : Math.asin(current);
+        this.applyUnaryResult(`asin(${current})`, val);
+        break;
+      }
+      case 'acos': {
+        const val = this.angleMode === 'DEG' ? (Math.acos(current) * 180) / Math.PI : Math.acos(current);
+        this.applyUnaryResult(`acos(${current})`, val);
+        break;
+      }
+      case 'atan': {
+        const val = this.angleMode === 'DEG' ? (Math.atan(current) * 180) / Math.PI : Math.atan(current);
+        this.applyUnaryResult(`atan(${current})`, val);
+        break;
+      }
+      case 'sinh':
+        this.applyUnaryResult(`sinh(${current})`, Math.sinh(current));
+        break;
+      case 'cosh':
+        this.applyUnaryResult(`cosh(${current})`, Math.cosh(current));
+        break;
+      case 'tanh':
+        this.applyUnaryResult(`tanh(${current})`, Math.tanh(current));
+        break;
+      case 'pow10':
+        this.applyUnaryResult(`10^(${current})`, Math.pow(10, current));
+        break;
+      case 'powE':
+        this.applyUnaryResult(`e^(${current})`, Math.exp(current));
+        break;
+      case 'floor':
+        this.applyUnaryResult(`floor(${current})`, Math.floor(current));
+        break;
+      case 'reciprocal':
+        if (current !== 0) this.applyUnaryResult(`1/(${current})`, 1 / current);
+        break;
+      case 'rand':
+        AppState.std.currentVal = String(Number(Math.random().toFixed(8)));
+        AppState.std.shouldResetDisplay = true;
+        this.updateDisplay();
+        break;
+      case 'parenOpen':
+      case 'parenClose':
+        showToast('Parentheses applied');
+        break;
+    }
+  },
+
+  applyUnaryResult(expr, res) {
+    AppState.std.expression = expr;
+    AppState.std.currentVal = String(Number(res.toFixed(10)));
+    AppState.std.shouldResetDisplay = true;
+    this.updateDisplay();
+  },
+
+  handleNumber(num) {
+    SoundEngine.playClick();
+    if (AppState.std.shouldResetDisplay || AppState.std.currentVal === '0') {
+      AppState.std.currentVal = num;
+      AppState.std.shouldResetDisplay = false;
+    } else {
+      if (AppState.std.currentVal.length < 16) {
+        AppState.std.currentVal += num;
+      }
+    }
+    this.updateDisplay();
+  },
+
+  handleDecimal() {
+    SoundEngine.playClick();
+    if (AppState.std.shouldResetDisplay) {
+      AppState.std.currentVal = '0.';
+      AppState.std.shouldResetDisplay = false;
+      AppState.std.hasDecimal = true;
+    } else if (!AppState.std.currentVal.includes('.')) {
+      AppState.std.currentVal += '.';
+      AppState.std.hasDecimal = true;
+    }
+    this.updateDisplay();
+  },
+
+  handleOperator(op) {
+    SoundEngine.playClick();
+    const current = parseFloat(AppState.std.currentVal);
+
+    if (AppState.std.operator && !AppState.std.shouldResetDisplay) {
+      this.calculate();
+    } else {
+      AppState.std.previousVal = current;
+    }
+
+    AppState.std.operator = op;
+    AppState.std.expression = `${AppState.std.previousVal} ${op}`;
+    AppState.std.shouldResetDisplay = true;
+    this.updateDisplay();
+  },
+
+  calculate() {
+    if (!AppState.std.operator || AppState.std.previousVal === null) return;
+    const prev = AppState.std.previousVal;
+    const current = parseFloat(AppState.std.currentVal);
+    let result = 0;
+
+    switch (AppState.std.operator) {
+      case '+':
+        result = prev + current;
+        break;
+      case '−':
+      case '-':
+        result = prev - current;
+        break;
+      case '×':
+      case '*':
+        result = prev * current;
+        break;
+      case '÷':
+      case '/':
+        result = current !== 0 ? prev / current : 0;
+        break;
+      case '^':
+        result = Math.pow(prev, current);
+        break;
+      case 'mod':
+        result = prev % current;
+        break;
+      case 'E':
+        result = prev * Math.pow(10, current);
+        break;
+    }
+
+    // Format clean result
+    const exprFull = `${prev} ${AppState.std.operator} ${current} =`;
+    AppState.std.expression = exprFull;
+    AppState.std.currentVal = String(Number(result.toFixed(10)));
+    AppState.std.previousVal = null;
+    AppState.std.operator = null;
+    AppState.std.shouldResetDisplay = true;
+
+    this.updateDisplay();
+
+    // Push to History
+    HistoryManager.add({
+      mode: 'Standard',
+      expression: exprFull,
+      result: AppState.std.currentVal,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    });
+  },
+
+  handleEquals() {
+    SoundEngine.playClick();
+    this.calculate();
+  },
+
+  handleClear() {
+    SoundEngine.playClick();
+    AppState.std.currentVal = '0';
+    AppState.std.previousVal = null;
+    AppState.std.operator = null;
+    AppState.std.expression = '';
+    AppState.std.shouldResetDisplay = false;
+    this.updateDisplay();
+  },
+
+  handleClearEntry() {
+    SoundEngine.playClick();
+    AppState.std.currentVal = '0';
+    this.updateDisplay();
+  },
+
+  handleBackspace() {
+    SoundEngine.playClick();
+    if (AppState.std.shouldResetDisplay) return;
+    if (AppState.std.currentVal.length > 1) {
+      AppState.std.currentVal = AppState.std.currentVal.slice(0, -1);
+    } else {
+      AppState.std.currentVal = '0';
+    }
+    this.updateDisplay();
+  },
+
+  handleNegate() {
+    SoundEngine.playClick();
+    const current = parseFloat(AppState.std.currentVal);
+    if (current !== 0) {
+      AppState.std.currentVal = String(-current);
+      this.updateDisplay();
+    }
+  },
+
+  handlePercent() {
+    SoundEngine.playClick();
+    const current = parseFloat(AppState.std.currentVal);
+    if (AppState.std.previousVal !== null) {
+      // In Windows Calc: A + B% = A + (A * B / 100)
+      const pct = (AppState.std.previousVal * current) / 100;
+      AppState.std.currentVal = String(pct);
+    } else {
+      AppState.std.currentVal = String(current / 100);
+    }
+    this.updateDisplay();
+  },
+
+  handleSquare() {
+    SoundEngine.playClick();
+    const current = parseFloat(AppState.std.currentVal);
+    AppState.std.expression = `sqr(${current})`;
+    AppState.std.currentVal = String(Number((current * current).toFixed(10)));
+    AppState.std.shouldResetDisplay = true;
+    this.updateDisplay();
+  },
+
+  handleSqrt() {
+    SoundEngine.playClick();
+    const current = parseFloat(AppState.std.currentVal);
+    if (current >= 0) {
+      AppState.std.expression = `√(${current})`;
+      AppState.std.currentVal = String(Number(Math.sqrt(current).toFixed(10)));
+      AppState.std.shouldResetDisplay = true;
+      this.updateDisplay();
+    }
+  },
+
+  handleReciprocal() {
+    SoundEngine.playClick();
+    const current = parseFloat(AppState.std.currentVal);
+    if (current !== 0) {
+      AppState.std.expression = `1/(${current})`;
+      AppState.std.currentVal = String(Number((1 / current).toFixed(10)));
+      AppState.std.shouldResetDisplay = true;
+      this.updateDisplay();
+    }
+  },
+
+  updateDisplay() {
+    if (this.displayEl) {
+      this.displayEl.textContent = AppState.std.currentVal;
+    }
+    if (this.exprEl) {
+      this.exprEl.textContent = AppState.std.expression;
+    }
+  },
+
+  updateMemoryButtons() {
+    const hasMemory = AppState.memory.length > 0;
+    if (this.btnMC) this.btnMC.classList.toggle('disabled', !hasMemory);
+    if (this.btnMR) this.btnMR.classList.toggle('disabled', !hasMemory);
+  }
+};
+
+// ==========================================================================
+// 5. ARCHITECT FEET & INCHES CALCULATOR CONTROLLER
+// Specialized for Architectural Practices, Blueprints & Site Measurements
+// ==========================================================================
+const FeetInchesCalc = {
+  init() {
+    this.displayEl = document.getElementById('archDisplay');
+    this.exprEl = document.getElementById('archExpression');
+    this.exactBadgeEl = document.getElementById('archExactBadge');
+    this.decFtEl = document.getElementById('archDecFt');
+    this.totalInEl = document.getElementById('archTotalIn');
+    this.decInEl = document.getElementById('archDecIn');
+    this.mmEl = document.getElementById('archMm');
+    this.cmEl = document.getElementById('archCm');
+    this.mEl = document.getElementById('archM');
+    this.paperDimEl = document.getElementById('archPaperDim');
+    this.scaleSelectEl = document.getElementById('archScaleSelect');
+    this.tapeWidgetEl = document.getElementById('archTapeWidget');
+    this.canvasEl = document.getElementById('archTapeCanvas');
+
+    if (this.scaleSelectEl) {
+      this.scaleSelectEl.addEventListener('change', (e) => {
+        AppState.arch.scale = parseFloat(e.target.value);
+        this.updateArchitectDisplay();
+      });
+    }
+
+    const toggleTapeBtn = document.getElementById('toggleTapeBtn');
+    if (toggleTapeBtn) {
+      toggleTapeBtn.addEventListener('click', () => {
+        if (this.tapeWidgetEl) {
+          const isHidden = this.tapeWidgetEl.style.display === 'none';
+          this.tapeWidgetEl.style.display = isHidden ? 'block' : 'none';
+          if (isHidden) this.renderTape();
+        }
+      });
+    }
+
+    if (this.exactBadgeEl) {
+      this.exactBadgeEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const precisions = [1, 2, 4, 8, 16, 32, 64];
+        const curIdx = precisions.indexOf(AppState.precision || 16);
+        const nextPrec = precisions[(curIdx + 1) % precisions.length];
+        AppState.precision = nextPrec;
+        AppState.save();
+        const pSetting = document.getElementById('settingPrecision');
+        if (pSetting) pSetting.value = String(nextPrec);
+        this.updateArchitectDisplay();
+        SoundEngine.playClick();
+        const nextPrecStr = nextPrec === 1 ? '1″' : `1/${nextPrec}″`;
+        showToast(`Precision set to ${nextPrecStr}`);
+      });
+    }
+
+    this.updateArchitectDisplay();
+  },
+
+  handleKey(key) {
+    SoundEngine.playClick();
+
+    switch (key) {
+      case 'FEET':
+        this.appendToken('′ ');
+        break;
+      case 'INCH':
+        this.appendToken('″');
+        break;
+      case 'FRAC':
+        this.appendToken('/');
+        break;
+      case 'C':
+        AppState.arch.totalInches = 0;
+        AppState.arch.accumulator = null;
+        AppState.arch.operator = null;
+        AppState.arch.currentInputToken = '';
+        AppState.arch.expression = '0′ 0″';
+        this.updateArchitectDisplay();
+        break;
+      case 'CE':
+        AppState.arch.currentInputToken = '';
+        AppState.arch.totalInches = 0;
+        this.updateArchitectDisplay();
+        break;
+      case '⌫':
+        if (AppState.arch.currentInputToken.length > 0) {
+          AppState.arch.currentInputToken = AppState.arch.currentInputToken.slice(0, -1);
+          if (AppState.arch.currentInputToken.endsWith(' ')) {
+            AppState.arch.currentInputToken = AppState.arch.currentInputToken.trimEnd();
+          }
+          const parsed = MathEngine.parseDimension(AppState.arch.currentInputToken);
+          AppState.arch.totalInches = !isNaN(parsed) ? parsed : 0;
+          this.updateArchitectDisplay();
+        }
+        break;
+      case '+':
+      case '−':
+      case '×':
+      case '÷':
+        this.handleOperator(key);
+        break;
+      case '=':
+        this.handleEquals();
+        break;
+      case 'CONV':
+        // Cycle unit view
+        AppState.arch.currentUnitDisplay = (AppState.arch.currentUnitDisplay + 1) % 5;
+        this.updateArchitectDisplay();
+        break;
+      case 'PITCH':
+        this.calculatePitch();
+        break;
+      case 'DIAG':
+        this.calculateDiagonal();
+        break;
+      case 'AREA':
+        this.calculateArea();
+        break;
+      case 'TAPE':
+        this.saveCurrentToTape();
+        break;
+      case 'SQ':
+        AppState.arch.totalInches = Math.pow(AppState.arch.totalInches, 2);
+        this.updateArchitectDisplay();
+        break;
+      default:
+        // Number or decimal
+        this.appendToken(key);
+        break;
+    }
+  },
+
+  appendToken(char) {
+    SoundEngine.playClick();
+
+    // If an operation was just completed with '=', clear and start fresh on new input
+    if (AppState.arch.expression && AppState.arch.expression.endsWith('=')) {
+      AppState.arch.expression = '';
+      AppState.arch.currentInputToken = '';
+      AppState.arch.totalInches = 0;
+    }
+
+    // Normalize quotes
+    if (char === "'") char = "′ ";
+    else if (char === '"') char = "″";
+
+    // Prevent duplicate consecutive spaces
+    if (char === ' ' && AppState.arch.currentInputToken.endsWith(' ')) {
+      return;
+    }
+
+    AppState.arch.currentInputToken += char;
+
+    const parsed = MathEngine.parseDimension(AppState.arch.currentInputToken);
+    if (!isNaN(parsed) && parsed !== 0) {
+      AppState.arch.totalInches = parsed;
+    } else if (AppState.arch.currentInputToken.trim() === '0') {
+      AppState.arch.totalInches = 0;
+    }
+
+    this.updateArchitectDisplay();
+  },
+
+  handleQuickFraction(fractionVal) {
+    SoundEngine.playClick();
+    // Add fraction to current whole inches
+    const currentTotal = AppState.arch.totalInches;
+    const whole = Math.floor(currentTotal);
+    AppState.arch.totalInches = whole + fractionVal;
+    const fit = MathEngine.toFeetInchesFraction(AppState.arch.totalInches, AppState.precision);
+    AppState.arch.currentInputToken = MathEngine.formatFeetInches(fit);
+    this.updateArchitectDisplay();
+  },
+
+  handleOperator(op) {
+    if (AppState.arch.operator && AppState.arch.accumulator !== null) {
+      this.calculate();
+    } else {
+      AppState.arch.accumulator = AppState.arch.totalInches;
+    }
+
+    const fit = MathEngine.toFeetInchesFraction(AppState.arch.accumulator, AppState.precision);
+    AppState.arch.expression = `${MathEngine.formatFeetInches(fit)} ${op}`;
+    AppState.arch.operator = op;
+    AppState.arch.currentInputToken = '';
+    AppState.arch.totalInches = 0;
+    this.updateArchitectDisplay();
+  },
+
+  calculate() {
+    if (AppState.arch.accumulator === null || !AppState.arch.operator) return;
+    const prev = AppState.arch.accumulator;
+    const current = AppState.arch.totalInches;
+    let result = 0;
+
+    switch (AppState.arch.operator) {
+      case '+':
+        result = prev + current;
+        break;
+      case '−':
+      case '-':
+        result = prev - current;
+        break;
+      case '×':
+      case '*':
+        result = (prev * current) / 12; // feet * inches result
+        break;
+      case '÷':
+      case '/':
+        result = current !== 0 ? prev / current : 0;
+        break;
+      case '^':
+        result = Math.pow(prev, current);
+        break;
+      case 'mod':
+        result = prev % current;
+        break;
+      case 'E':
+        result = prev * Math.pow(10, current);
+        break;
+    }
+
+    const prevFit = MathEngine.toFeetInchesFraction(prev, AppState.precision);
+    const currFit = MathEngine.toFeetInchesFraction(current, AppState.precision);
+    const resFit = MathEngine.toFeetInchesFraction(result, AppState.precision);
+
+    const fullExpr = `${MathEngine.formatFeetInches(prevFit)} ${AppState.arch.operator} ${MathEngine.formatFeetInches(currFit)} =`;
+    const resStr = MathEngine.formatFeetInches(resFit);
+
+    AppState.arch.expression = fullExpr;
+    AppState.arch.totalInches = result;
+    AppState.arch.accumulator = null;
+    AppState.arch.operator = null;
+    AppState.arch.currentInputToken = '';
+
+    this.updateArchitectDisplay();
+
+    // Push to History Tape
+    HistoryManager.add({
+      mode: 'Feet & Inches',
+      expression: fullExpr,
+      result: resStr,
+      subResult: `${(result / 12).toFixed(4)} ft · ${(result * 25.4).toFixed(1)} mm`,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    });
+  },
+
+  handleEquals() {
+    this.calculate();
+  },
+
+  calculatePitch() {
+    // Computes roof angle / slope based on rise in 12
+    const rise = AppState.arch.totalInches || 6;
+    const angleRad = Math.atan(rise / 12);
+    const angleDeg = (angleRad * 180) / Math.PI;
+    showToast(`Pitch: ${rise.toFixed(1)}/12 = ${angleDeg.toFixed(2)}° Slope`);
+  },
+
+  calculateDiagonal() {
+    // Hypotenuse square check (A² + B²)
+    if (AppState.arch.accumulator !== null) {
+      const a = AppState.arch.accumulator;
+      const b = AppState.arch.totalInches;
+      const diag = Math.sqrt(a * a + b * b);
+      const fit = MathEngine.toFeetInchesFraction(diag, AppState.precision);
+      AppState.arch.totalInches = diag;
+      AppState.arch.currentInputToken = MathEngine.formatFeetInches(fit);
+      this.updateArchitectDisplay();
+      showToast(`Diagonal (Hypotenuse): ${MathEngine.formatFeetInches(fit)}`);
+    } else {
+      showToast(`Enter 1st dimension, click DIAG, enter 2nd dimension, click =`);
+    }
+  },
+
+  calculateArea() {
+    if (AppState.arch.accumulator !== null) {
+      const l = AppState.arch.accumulator / 12; // feet
+      const w = AppState.arch.totalInches / 12; // feet
+      const sqft = l * w;
+      showToast(`Calculated Area: ${sqft.toFixed(2)} sq ft (${(sqft / 9).toFixed(2)} sq yd)`);
+    }
+  },
+
+  saveCurrentToTape() {
+    const fit = MathEngine.toFeetInchesFraction(AppState.arch.totalInches, AppState.precision);
+    const resStr = MathEngine.formatFeetInches(fit);
+    HistoryManager.add({
+      mode: 'Architect Tape',
+      expression: 'Saved Dimension',
+      result: resStr,
+      subResult: `${(AppState.arch.totalInches / 12).toFixed(4)} ft · ${(AppState.arch.totalInches * 25.4).toFixed(1)} mm`,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    });
+    showToast(`Saved ${resStr} to History Paper Tape`);
+  },
+
+  updateArchitectDisplay() {
+    const inches = AppState.arch.totalInches;
+    const fit = MathEngine.toFeetInchesFraction(inches, AppState.precision);
+
+    // Primary Display based on user preference
+    if (this.displayEl) {
+      switch (AppState.arch.currentUnitDisplay) {
+        case 1: // Dec Feet
+          this.displayEl.textContent = `${(inches / 12).toFixed(4)} ft`;
+          break;
+        case 2: // Total In
+          this.displayEl.textContent = MathEngine.formatTotalInchesFrac(inches, AppState.precision);
+          break;
+        case 3: // Metric mm
+          this.displayEl.textContent = `${(inches * 25.4).toFixed(1)} mm`;
+          break;
+        case 4: // Meters
+          this.displayEl.textContent = `${(inches * 0.0254).toFixed(3)} m`;
+          break;
+        default: // Ft-In-Fraction
+          this.displayEl.textContent = MathEngine.formatFeetInches(fit);
+          break;
+      }
+    }
+
+    if (this.exprEl) {
+      if (AppState.arch.currentInputToken) {
+        if (AppState.arch.operator && AppState.arch.accumulator !== null) {
+          const accFit = MathEngine.toFeetInchesFraction(AppState.arch.accumulator, AppState.precision);
+          this.exprEl.textContent = `${MathEngine.formatFeetInches(accFit)} ${AppState.arch.operator} ${AppState.arch.currentInputToken}`;
+        } else {
+          this.exprEl.textContent = AppState.arch.currentInputToken;
+        }
+      } else {
+        this.exprEl.textContent = AppState.arch.expression || '0′ 0″';
+      }
+    }
+
+    if (this.exactBadgeEl) {
+      const pVal = AppState.precision || 16;
+      const precisionStr = pVal === 1 ? '1″' : `1/${pVal}″`;
+      this.exactBadgeEl.textContent = fit.isExact ? 'EXACT' : `ROUNDED TO ${precisionStr}`;
+      this.exactBadgeEl.className = `accuracy-badge ${fit.isExact ? 'exact' : 'approx'}`;
+      this.exactBadgeEl.title = fit.isExact ? 'Exact fraction (Click to toggle precision)' : `Rounded to nearest ${precisionStr} from Settings (Click to toggle precision)`;
+    }
+
+    // Secondary Conversions Strip (Line 1: Imperial, Line 2: Metric)
+    const decFtVal = (inches / 12).toFixed(2);
+    const totalInVal = MathEngine.formatTotalInchesFrac(inches, AppState.precision);
+    const decInVal = inches.toFixed(2);
+    const mmVal = (inches * 25.4).toFixed(1);
+    const cmVal = (inches * 2.54).toFixed(2);
+    const mVal = (inches * 0.0254).toFixed(3);
+
+    if (this.decFtEl) this.decFtEl.textContent = `${decFtVal}′`;
+    if (this.totalInEl) this.totalInEl.textContent = `${totalInVal}`;
+    if (this.decInEl) this.decInEl.textContent = `${decInVal}″`;
+    if (this.mmEl) this.mmEl.textContent = `${mmVal} mm`;
+    if (this.cmEl) this.cmEl.textContent = `${cmVal} cm`;
+    if (this.mEl) this.mEl.textContent = `${mVal} m`;
+
+    // Drawing scale calculation: paper inches = actual inches / scale
+    if (this.paperDimEl) {
+      const scaleFactor = AppState.arch.scale || 48;
+      const paperInches = inches / scaleFactor;
+      const paperFit = MathEngine.toFeetInchesFraction(paperInches, 32);
+      this.paperDimEl.textContent = `${MathEngine.formatTotalInchesFrac(paperInches, 32)} (${paperInches.toFixed(2)}″)`;
+    }
+
+    // Re-render steel tape measure canvas if visible
+    if (this.tapeWidgetEl && this.tapeWidgetEl.style.display !== 'none') {
+      this.renderTape();
+    }
+  },
+
+  renderTape() {
+    if (!this.canvasEl) return;
+    const ctx = this.canvasEl.getContext('2d');
+    const width = this.canvasEl.width;
+    const height = this.canvasEl.height;
+
+    // Background Yellow Steel Blade
+    ctx.clearRect(0, 0, width, height);
+    const grad = ctx.createLinearGradient(0, 0, 0, height);
+    grad.addColorStop(0, '#fde047');
+    grad.addColorStop(0.3, '#f59e0b');
+    grad.addColorStop(1, '#d97706');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+
+    // Top blade reflection highlight
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(0, 0, width, 4);
+
+    // Compute pixel per inch
+    const centerInch = AppState.arch.totalInches;
+    const ppi = 24; // 24 pixels per inch
+    const startInch = Math.max(0, centerInch - (width / (2 * ppi)));
+    const endInch = startInch + (width / ppi);
+
+    ctx.fillStyle = '#181d24';
+    ctx.strokeStyle = '#181d24';
+
+    for (let inch = Math.floor(startInch); inch <= Math.ceil(endInch); inch++) {
+      const x = (inch - startInch) * ppi;
+
+      // 16" on-center stud mark indicator
+      if (inch > 0 && inch % 16 === 0) {
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(x, 16, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 9px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('16', x, 19.5);
+      }
+
+      // Foot marker
+      if (inch > 0 && inch % 12 === 0) {
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(x - 1.5, 4, 3, height - 8);
+        ctx.fillStyle = '#000000';
+        ctx.font = 'bold 12px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${inch / 12} FT`, x, height - 12);
+        continue;
+      }
+
+      // Inch tick
+      ctx.fillStyle = '#181d24';
+      ctx.fillRect(x - 0.75, 4, 1.5, 26);
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(String(inch), x, 42);
+
+      // Fractions (1/2, 1/4, 1/8)
+      const halfX = x + ppi * 0.5;
+      ctx.fillRect(halfX - 0.5, 4, 1, 18);
+
+      const q1X = x + ppi * 0.25;
+      const q3X = x + ppi * 0.75;
+      ctx.fillRect(q1X - 0.5, 4, 1, 12);
+      ctx.fillRect(q3X - 0.5, 4, 1, 12);
+    }
+
+    // Target Marker in the Center
+    const targetX = (centerInch - startInch) * ppi;
+    ctx.strokeStyle = '#2563eb';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(targetX, 0);
+    ctx.lineTo(targetX, height);
+    ctx.stroke();
+
+    // Red Arrow Head
+    ctx.fillStyle = '#2563eb';
+    ctx.beginPath();
+    ctx.moveTo(targetX - 6, 0);
+    ctx.lineTo(targetX + 6, 0);
+    ctx.lineTo(targetX, 10);
+    ctx.closePath();
+    ctx.fill();
+  }
+};
+
+// ==========================================================================
+// 6. SCIENTIFIC CALCULATOR
+// ==========================================================================
+const ScientificCalc = {
+  angleMode: 'DEG', // 'DEG' or 'RAD'
+
+  init() {
+    this.displayEl = document.getElementById('sciDisplay');
+    this.exprEl = document.getElementById('sciExpression');
+    const degBtn = document.getElementById('sciAngleModeBtn');
+    if (degBtn) {
+      degBtn.addEventListener('click', () => {
+        this.angleMode = this.angleMode === 'DEG' ? 'RAD' : 'DEG';
+        degBtn.textContent = this.angleMode;
+      });
+    }
+  },
+
+  handleFunction(fn) {
+    SoundEngine.playClick();
+    let val = parseFloat(AppState.std.currentVal);
+
+    switch (fn) {
+      case 'sin':
+        val = this.angleMode === 'DEG' ? Math.sin((val * Math.PI) / 180) : Math.sin(val);
+        break;
+      case 'cos':
+        val = this.angleMode === 'DEG' ? Math.cos((val * Math.PI) / 180) : Math.cos(val);
+        break;
+      case 'tan':
+        val = this.angleMode === 'DEG' ? Math.tan((val * Math.PI) / 180) : Math.tan(val);
+        break;
+      case 'log':
+        val = Math.log10(val);
+        break;
+      case 'ln':
+        val = Math.log(val);
+        break;
+      case 'pi':
+        val = Math.PI;
+        break;
+      case 'e':
+        val = Math.E;
+        break;
+      case 'abs':
+        val = Math.abs(val);
+        break;
+    }
+
+    AppState.std.currentVal = String(Number(val.toFixed(10)));
+    AppState.std.shouldResetDisplay = true;
+    if (this.displayEl) this.displayEl.textContent = AppState.std.currentVal;
+  }
+};
+
+// ==========================================================================
+// 7. DATE CALCULATION
+// ==========================================================================
+const DateCalc = {
+  init() {
+    const fromEl = document.getElementById('dateFromInput');
+    const toEl = document.getElementById('dateToInput');
+    const baseEl = document.getElementById('dateBaseInput');
+    const opEl = document.getElementById('dateAddSubOp');
+    const yEl = document.getElementById('dateYearsInput');
+    const mEl = document.getElementById('dateMonthsInput');
+    const dEl = document.getElementById('dateDaysInput');
+
+    const today = new Date().toISOString().split('T')[0];
+    if (fromEl) fromEl.value = today;
+    if (toEl) toEl.value = today;
+    if (baseEl) baseEl.value = today;
+
+    const computeDiff = () => {
+      if (!fromEl || !toEl) return;
+      const d1 = new Date(fromEl.value);
+      const d2 = new Date(toEl.value);
+      const diffMs = Math.abs(d2 - d1);
+      const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+      const resPrimary = document.getElementById('dateDiffPrimary');
+      const resSub = document.getElementById('dateDiffSub');
+      if (resPrimary) resPrimary.textContent = `${diffDays} days`;
+      if (resSub) {
+        const weeks = Math.floor(diffDays / 7);
+        const remDays = diffDays % 7;
+        resSub.textContent = `${weeks} weeks, ${remDays} days`;
+      }
+    };
+
+    const computeAddSub = () => {
+      if (!baseEl || !yEl || !mEl || !dEl || !opEl) return;
+      const base = new Date(baseEl.value);
+      const mult = opEl.value === 'add' ? 1 : -1;
+      base.setFullYear(base.getFullYear() + (parseInt(yEl.value, 10) || 0) * mult);
+      base.setMonth(base.getMonth() + (parseInt(mEl.value, 10) || 0) * mult);
+      base.setDate(base.getDate() + (parseInt(dEl.value, 10) || 0) * mult);
+      const resTarget = document.getElementById('dateTargetResult');
+      if (resTarget) {
+        resTarget.textContent = base.toLocaleDateString(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' });
+      }
+    };
+
+    if (fromEl) fromEl.addEventListener('change', computeDiff);
+    if (toEl) toEl.addEventListener('change', computeDiff);
+    if (baseEl) baseEl.addEventListener('change', computeAddSub);
+    if (opEl) opEl.addEventListener('change', computeAddSub);
+    if (yEl) yEl.addEventListener('input', computeAddSub);
+    if (mEl) mEl.addEventListener('input', computeAddSub);
+    if (dEl) dEl.addEventListener('input', computeAddSub);
+
+    computeDiff();
+    computeAddSub();
+  }
+};
+
+// ==========================================================================
+// 8. ARCHITECT AREA & TAKEOFF
+// ==========================================================================
+const AreaTakeoff = {
+  currentShape: 'rect',
+
+  init() {
+    const shapeBtns = document.querySelectorAll('.shape-btn');
+    shapeBtns.forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        shapeBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        this.currentShape = btn.dataset.shape;
+        this.updateShapeLabels();
+        this.calculate();
+      });
+    });
+
+    ['areaL_ft', 'areaL_in', 'areaL_frac', 'areaW_ft', 'areaW_in', 'areaW_frac', 'areaWasteFactor'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('input', () => this.calculate());
+      if (el) el.addEventListener('change', () => this.calculate());
+    });
+
+    this.calculate();
+  },
+
+  updateShapeLabels() {
+    const dimB = document.getElementById('areaDimB');
+    const labelA = document.getElementById('areaDimALabel');
+    if (this.currentShape === 'circle') {
+      if (labelA) labelA.textContent = 'Radius / Diameter:';
+      if (dimB) dimB.style.display = 'none';
+    } else if (this.currentShape === 'tri') {
+      if (labelA) labelA.textContent = 'Base:';
+      if (dimB) dimB.style.display = 'flex';
+    } else {
+      if (labelA) labelA.textContent = 'Length:';
+      if (dimB) dimB.style.display = 'flex';
+    }
+  },
+
+  calculate() {
+    const lFt = parseFloat(document.getElementById('areaL_ft')?.value) || 0;
+    const lIn = parseFloat(document.getElementById('areaL_in')?.value) || 0;
+    const lFrac = parseFloat(document.getElementById('areaL_frac')?.value) || 0;
+    const lengthInches = lFt * 12 + lIn + lFrac;
+
+    const wFt = parseFloat(document.getElementById('areaW_ft')?.value) || 0;
+    const wIn = parseFloat(document.getElementById('areaW_in')?.value) || 0;
+    const wFrac = parseFloat(document.getElementById('areaW_frac')?.value) || 0;
+    const widthInches = wFt * 12 + wIn + wFrac;
+
+    const waste = parseFloat(document.getElementById('areaWasteFactor')?.value) || 0;
+
+    let sqInches = 0;
+    let perimeterInches = 0;
+
+    if (this.currentShape === 'rect') {
+      sqInches = lengthInches * widthInches;
+      perimeterInches = (lengthInches + widthInches) * 2;
+    } else if (this.currentShape === 'tri') {
+      sqInches = (lengthInches * widthInches) * 0.5;
+      const hyp = Math.sqrt(lengthInches * lengthInches + widthInches * widthInches);
+      perimeterInches = lengthInches + widthInches + hyp;
+    } else if (this.currentShape === 'circle') {
+      const radius = lengthInches;
+      sqInches = Math.PI * radius * radius;
+      perimeterInches = 2 * Math.PI * radius;
+    }
+
+    const netSqFt = sqInches / 144;
+    const grossSqFt = netSqFt * (1 + waste / 100);
+    const sqYards = grossSqFt / 9;
+    const sqMeters = grossSqFt * 0.092903;
+
+    const heroEl = document.getElementById('areaHeroSqFt');
+    const subEl = document.getElementById('areaHeroSubunits');
+    if (heroEl) heroEl.textContent = `${grossSqFt.toFixed(2)} sq ft`;
+    if (subEl) {
+      const perimFit = MathEngine.toFeetInchesFraction(perimeterInches, 16);
+      subEl.textContent = `${sqYards.toFixed(2)} sq yd · ${sqMeters.toFixed(2)} m² · Perimeter: ${MathEngine.formatFeetInches(perimFit)}`;
+    }
+
+    // Material estimations
+    const sheetCountEl = document.getElementById('sheetCount');
+    const flooringBoxCountEl = document.getElementById('flooringBoxCount');
+    const paintGalCountEl = document.getElementById('paintGalCount');
+
+    if (sheetCountEl) sheetCountEl.textContent = `${Math.ceil(grossSqFt / 32)} Sheets`;
+    if (flooringBoxCountEl) flooringBoxCountEl.textContent = `${Math.ceil(grossSqFt / 20)} Boxes`;
+    if (paintGalCountEl) paintGalCountEl.textContent = `${Math.ceil(grossSqFt / 350)} Gallons (1 coat)`;
+  }
+};
+
+// ==========================================================================
+// 9. ARCHITECT VOLUME & CONCRETE TAKEOFF
+// ==========================================================================
+const VolumeConcrete = {
+  currentShape: 'slab',
+
+  init() {
+    const vBtns = document.querySelectorAll('.vshape-btn');
+    vBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        vBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        this.currentShape = btn.dataset.vshape;
+        this.updateLabels();
+        this.calculate();
+      });
+    });
+
+    const presetEl = document.getElementById('volPresetDepth');
+    if (presetEl) {
+      presetEl.addEventListener('change', (e) => {
+        const dIn = document.getElementById('volD_in');
+        if (dIn) dIn.value = e.target.value;
+        this.calculate();
+      });
+    }
+
+    ['volL_ft', 'volL_in', 'volW_ft', 'volW_in', 'volD_in', 'volMargin'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('input', () => this.calculate());
+      if (el) el.addEventListener('change', () => this.calculate());
+    });
+
+    this.calculate();
+  },
+
+  updateLabels() {
+    const dimW = document.getElementById('volDimW');
+    const labelL = document.getElementById('volDimLLabel');
+    if (this.currentShape === 'column') {
+      if (labelL) labelL.textContent = 'Depth / Column Height:';
+      const labelW = document.getElementById('volDimWLabel');
+      if (labelW) labelW.textContent = 'Sonotube Diameter:';
+    } else {
+      if (labelL) labelL.textContent = 'Length:';
+      const labelW = document.getElementById('volDimWLabel');
+      if (labelW) labelW.textContent = 'Width:';
+    }
+  },
+
+  calculate() {
+    const lFt = parseFloat(document.getElementById('volL_ft')?.value) || 0;
+    const lIn = parseFloat(document.getElementById('volL_in')?.value) || 0;
+    const lengthInches = lFt * 12 + lIn;
+
+    const wFt = parseFloat(document.getElementById('volW_ft')?.value) || 0;
+    const wIn = parseFloat(document.getElementById('volW_in')?.value) || 0;
+    const widthInches = wFt * 12 + wIn;
+
+    const dIn = parseFloat(document.getElementById('volD_in')?.value) || 0;
+    const margin = parseFloat(document.getElementById('volMargin')?.value) || 0;
+
+    let cuInches = 0;
+    if (this.currentShape === 'slab') {
+      cuInches = lengthInches * widthInches * dIn;
+    } else {
+      const radius = widthInches / 2;
+      cuInches = Math.PI * radius * radius * lengthInches;
+    }
+
+    const netCuFt = cuInches / 1728;
+    const grossCuFt = netCuFt * (1 + margin / 100);
+    const cuYards = grossCuFt / 27;
+    const cuMeters = grossCuFt * 0.0283168;
+
+    const heroEl = document.getElementById('volHeroCuYd');
+    const subEl = document.getElementById('volHeroSubunits');
+    if (heroEl) heroEl.textContent = `${cuYards.toFixed(2)} cu yd`;
+    if (subEl) subEl.textContent = `${grossCuFt.toFixed(2)} cu ft · ${cuMeters.toFixed(2)} m³`;
+
+    // Bagged ready-mix
+    const b80 = document.getElementById('bags80Count');
+    const b60 = document.getElementById('bags60Count');
+    if (b80) b80.textContent = `${Math.ceil(grossCuFt / 0.60)} Bags`;
+    if (b60) b60.textContent = `${Math.ceil(grossCuFt / 0.45)} Bags`;
+  }
+};
+
+// ==========================================================================
+// 10. ROOF PITCH & STAIRS LAYOUT
+// ==========================================================================
+const RoofStairs = {
+  init() {
+    ['rafterRun_ft', 'rafterRun_in', 'rafterPitch'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('input', () => this.calcRafter());
+      if (el) el.addEventListener('change', () => this.calcRafter());
+    });
+
+    ['stairRise_ft', 'stairRise_in', 'stairTargetTread'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('input', () => this.calcStairs());
+      if (el) el.addEventListener('change', () => this.calcStairs());
+    });
+
+    this.calcRafter();
+    this.calcStairs();
+  },
+
+  calcRafter() {
+    const runFt = parseFloat(document.getElementById('rafterRun_ft')?.value) || 0;
+    const runIn = parseFloat(document.getElementById('rafterRun_in')?.value) || 0;
+    const totalRunInches = runFt * 12 + runIn;
+    const pitchIn12 = parseFloat(document.getElementById('rafterPitch')?.value) || 6;
+
+    const angleRad = Math.atan(pitchIn12 / 12);
+    const angleDeg = (angleRad * 180) / Math.PI;
+
+    const totalRiseInches = totalRunInches * (pitchIn12 / 12);
+    const rafterLenInches = Math.sqrt(totalRunInches * totalRunInches + totalRiseInches * totalRiseInches);
+
+    const rafterFit = MathEngine.toFeetInchesFraction(rafterLenInches, 16);
+    const riseFit = MathEngine.toFeetInchesFraction(totalRiseInches, 16);
+
+    const lenEl = document.getElementById('rafterLenResult');
+    const subEl = document.getElementById('rafterSubResult');
+    if (lenEl) lenEl.textContent = MathEngine.formatFeetInches(rafterFit);
+    if (subEl) subEl.textContent = `Total Rise: ${MathEngine.formatFeetInches(riseFit)} · Plumb Cut: ${angleDeg.toFixed(1)}°`;
+  },
+
+  calcStairs() {
+    const riseFt = parseFloat(document.getElementById('stairRise_ft')?.value) || 0;
+    const riseIn = parseFloat(document.getElementById('stairRise_in')?.value) || 0;
+    const totalRiseInches = riseFt * 12 + riseIn;
+    const targetTread = parseFloat(document.getElementById('stairTargetTread')?.value) || 10.5;
+
+    // Ideal riser height is around 7.25" (Building Code: max 7.75", min 4")
+    const idealRisers = Math.round(totalRiseInches / 7.25);
+    const numRisers = Math.max(1, idealRisers);
+    const riserHeight = totalRiseInches / numRisers;
+    const numTreads = numRisers - 1;
+    const totalRunInches = numTreads * targetTread;
+
+    const riserFit = MathEngine.toFeetInchesFraction(riserHeight, 16);
+    const runFit = MathEngine.toFeetInchesFraction(totalRunInches, 16);
+
+    const heroEl = document.getElementById('stairHeroResult');
+    const subEl = document.getElementById('stairSubResult');
+    if (heroEl) heroEl.textContent = `${numRisers} Risers @ ${MathEngine.formatTotalInchesFrac(riserHeight, 16)}`;
+    if (subEl) subEl.textContent = `${numTreads} Treads @ ${targetTread}″ · Total Run: ${MathEngine.formatFeetInches(runFit)}`;
+  }
+};
+
+// ==========================================================================
+// 11. ARCHITECTURAL SCALE TOOL
+// ==========================================================================
+const ScaleTool = {
+  init() {
+    const scaleSelect = document.getElementById('scaleSelectTool');
+    const paperIn = document.getElementById('scalePaperInches');
+    const realFt = document.getElementById('scaleRealFt');
+    const realIn = document.getElementById('scaleRealIn');
+
+    const update = () => {
+      const scale = parseFloat(scaleSelect?.value) || 48;
+      
+      // Paper -> Real
+      const pIn = parseFloat(paperIn?.value) || 0;
+      const realTotalInches = pIn * scale;
+      const fitReal = MathEngine.toFeetInchesFraction(realTotalInches, 16);
+      const toRealRes = document.getElementById('scaleToRealResult');
+      if (toRealRes) {
+        toRealRes.innerHTML = `Real World: <strong>${MathEngine.formatFeetInches(fitReal)}</strong> (${realTotalInches.toFixed(1)}″ / ${(realTotalInches * 25.4).toFixed(0)} mm)`;
+      }
+
+      // Real -> Paper
+      const rFt = parseFloat(realFt?.value) || 0;
+      const rIn = parseFloat(realIn?.value) || 0;
+      const realInches = rFt * 12 + rIn;
+      const paperDimInches = realInches / scale;
+      const toPaperRes = document.getElementById('scaleToPaperResult');
+      if (toPaperRes) {
+        toPaperRes.innerHTML = `Drawing Size: <strong>${MathEngine.formatTotalInchesFrac(paperDimInches, 32)}</strong> (${paperDimInches.toFixed(3)} inches on blueprint)`;
+      }
+    };
+
+    if (scaleSelect) scaleSelect.addEventListener('change', update);
+    if (paperIn) paperIn.addEventListener('input', update);
+    if (realFt) realFt.addEventListener('input', update);
+    if (realIn) realIn.addEventListener('input', update);
+
+    update();
+  }
+};
+
+// ==========================================================================
+// 12. ALL-IN-ONE COMBINED UNIT CONVERTER
+// ==========================================================================
+const UnitConverter = {
+  activeCategory: 'length',
+
+  units: {
+    length: {
+      title: 'Length Converter',
+      rates: {
+        foot: 12,
+        inch: 1,
+        yard: 36,
+        mile: 63360,
+        millimeter: 0.0393701,
+        centimeter: 0.393701,
+        meter: 39.3701,
+        kilometer: 39370.1
+      },
+      labels: {
+        foot: 'Feet (ft)',
+        inch: 'Inches (in)',
+        yard: 'Yards (yd)',
+        mile: 'Miles (mi)',
+        millimeter: 'Millimeters (mm)',
+        centimeter: 'Centimeters (cm)',
+        meter: 'Meters (m)',
+        kilometer: 'Kilometers (km)'
+      },
+      quickPairs: [
+        { from: '1 Foot', to: '12 Inches' },
+        { from: '1 Yard', to: '3 Feet (36 in)' },
+        { from: '1 Meter', to: '3.2808 Feet (39.37 in)' },
+        { from: '1 Inch', to: '25.4 Millimeters' },
+        { from: '1 Mile', to: '5,280 Feet (1.609 km)' }
+      ]
+    },
+    area: {
+      title: 'Area Converter',
+      rates: {
+        sqft: 1,
+        sqin: 1 / 144,
+        sqyd: 9,
+        acre: 43560,
+        sqm: 10.7639
+      },
+      labels: {
+        sqft: 'Square Feet (sq ft)',
+        sqin: 'Square Inches (sq in)',
+        sqyd: 'Square Yards (sq yd)',
+        acre: 'Acres',
+        sqm: 'Square Meters (m²)'
+      },
+      quickPairs: [
+        { from: '1 Sq Yard', to: '9 Square Feet' },
+        { from: '1 Sq Foot', to: '144 Square Inches' },
+        { from: '1 Acre', to: '43,560 Square Feet' },
+        { from: '1 Sq Meter', to: '10.7639 Square Feet' }
+      ]
+    },
+    volume: {
+      title: 'Volume Converter',
+      rates: {
+        cuft: 7.48052,
+        cuyd: 201.974,
+        gallon: 1,
+        quart: 0.25,
+        liter: 0.264172,
+        cum: 264.172
+      },
+      labels: {
+        cuft: 'Cubic Feet (cu ft)',
+        cuyd: 'Cubic Yards (cu yd)',
+        gallon: 'US Gallons (gal)',
+        quart: 'Quarts (qt)',
+        liter: 'Liters (L)',
+        cum: 'Cubic Meters (m³)'
+      },
+      quickPairs: [
+        { from: '1 Cubic Yard', to: '27 Cubic Feet' },
+        { from: '1 Cubic Foot', to: '7.4805 Gallons' },
+        { from: '1 Gallon', to: '3.7854 Liters' },
+        { from: '1 Cubic Meter', to: '1.30795 Cubic Yards' }
+      ]
+    },
+    weight: {
+      title: 'Weight and Mass Converter',
+      rates: {
+        pound: 1,
+        ounce: 0.0625,
+        ton: 2000,
+        gram: 0.00220462,
+        kilogram: 2.20462
+      },
+      labels: {
+        pound: 'Pounds (lb)',
+        ounce: 'Ounces (oz)',
+        ton: 'US Short Tons (2,000 lbs)',
+        gram: 'Grams (g)',
+        kilogram: 'Kilograms (kg)'
+      },
+      quickPairs: [
+        { from: '1 Pound', to: '16 Ounces' },
+        { from: '1 Kilogram', to: '2.2046 Pounds' },
+        { from: '1 US Ton', to: '2,000 Pounds' },
+        { from: '1 Ounce', to: '28.3495 Grams' }
+      ]
+    },
+    temperature: {
+      title: 'Temperature Converter',
+      isTemp: true,
+      quickPairs: [
+        { from: '32°F (Freezing)', to: '0°C' },
+        { from: '68°F (Room Temp)', to: '20°C' },
+        { from: '212°F (Boiling)', to: '100°C' },
+        { from: '0 K', to: '-273.15°C' }
+      ]
+    },
+    angle: {
+      title: 'Angle & Roof Slope Converter',
+      rates: {
+        deg: 1,
+        rad: 57.2958,
+        pitch: 4.76364
+      },
+      labels: {
+        deg: 'Degrees (°)',
+        rad: 'Radians (rad)',
+        pitch: 'Roof Pitch (Rise in 12)'
+      },
+      quickPairs: [
+        { from: '4/12 Pitch', to: '18.43°' },
+        { from: '6/12 Pitch', to: '26.57°' },
+        { from: '8/12 Pitch', to: '33.69°' },
+        { from: '12/12 Pitch', to: '45.00°' }
+      ]
+    }
+  },
+
+  init() {
+    // Category Selector Dropdown & Pills
+    const catSelect = document.getElementById('convCategorySelect');
+    if (catSelect) {
+      catSelect.addEventListener('change', (e) => {
+        this.setCategory(e.target.value);
+      });
+    }
+
+    const pills = document.querySelectorAll('.conv-pill');
+    pills.forEach(pill => {
+      pill.addEventListener('click', () => {
+        pills.forEach(p => p.classList.remove('active'));
+        pill.classList.add('active');
+        const cat = pill.dataset.cat;
+        if (catSelect) catSelect.value = cat;
+        this.setCategory(cat);
+      });
+    });
+
+    // Inputs & Selects
+    document.getElementById('convInputFrom')?.addEventListener('input', () => this.convert());
+    document.getElementById('convInputTo')?.addEventListener('input', () => this.convertReverse());
+    document.getElementById('convSelectFrom')?.addEventListener('change', () => this.convert());
+    document.getElementById('convSelectTo')?.addEventListener('change', () => this.convert());
+
+    // Swap Button
+    document.getElementById('convSwapBtn')?.addEventListener('click', () => {
+      SoundEngine.playClick();
+      const selectFrom = document.getElementById('convSelectFrom');
+      const selectTo = document.getElementById('convSelectTo');
+      if (!selectFrom || !selectTo) return;
+
+      const tempVal = selectFrom.value;
+      selectFrom.value = selectTo.value;
+      selectTo.value = tempVal;
+      this.convert();
+    });
+
+    this.setCategory('length');
+  },
+
+  setCategory(cat) {
+    this.activeCategory = cat;
+    try {
+      localStorage.setItem('wincalc_last_conv_cat', cat);
+    } catch (e) {}
+    const catData = this.units[cat] || this.units.length;
+
+    // Update Pills
+    document.querySelectorAll('.conv-pill').forEach(pill => {
+      pill.classList.toggle('active', pill.dataset.cat === cat);
+    });
+
+    // Update Dropdown
+    const catSelect = document.getElementById('convCategorySelect');
+    if (catSelect && catSelect.value !== cat) {
+      catSelect.value = cat;
+    }
+
+    const titleEl = document.getElementById('convCategoryTitle');
+    if (titleEl) titleEl.textContent = catData.title;
+
+    const selectFrom = document.getElementById('convSelectFrom');
+    const selectTo = document.getElementById('convSelectTo');
+    if (!selectFrom || !selectTo) return;
+
+    selectFrom.innerHTML = '';
+    selectTo.innerHTML = '';
+
+    if (catData.isTemp) {
+      const temps = ['Fahrenheit', 'Celsius', 'Kelvin'];
+      temps.forEach(t => {
+        selectFrom.innerHTML += `<option value="${t}">${t}</option>`;
+        selectTo.innerHTML += `<option value="${t}">${t}</option>`;
+      });
+      selectTo.selectedIndex = 1;
+    } else {
+      Object.keys(catData.rates).forEach((key) => {
+        selectFrom.innerHTML += `<option value="${key}">${catData.labels[key]}</option>`;
+        selectTo.innerHTML += `<option value="${key}">${catData.labels[key]}</option>`;
+      });
+      if (selectTo.options.length > 1) {
+        selectTo.selectedIndex = 1;
+      }
+    }
+
+    // Populate quick reference pairs
+    const quickTable = document.getElementById('convQuickTable');
+    if (quickTable && catData.quickPairs) {
+      quickTable.innerHTML = catData.quickPairs.map(p => `
+        <div class="conv-quick-item">
+          <div class="cqi-val">${p.to}</div>
+          <div class="cqi-label">from ${p.from}</div>
+        </div>
+      `).join('');
+    }
+
+    this.convert();
+  },
+
+  convert() {
+    const fromInput = document.getElementById('convInputFrom');
+    const toInput = document.getElementById('convInputTo');
+    const fromSelect = document.getElementById('convSelectFrom');
+    const toSelect = document.getElementById('convSelectTo');
+    if (!fromInput || !toInput || !fromSelect || !toSelect) return;
+
+    const fromVal = parseFloat(fromInput.value) || 0;
+    const fromUnit = fromSelect.value;
+    const toUnit = toSelect.value;
+    const catData = this.units[this.activeCategory];
+    if (!catData) return;
+
+    let targetVal = 0;
+
+    if (catData.isTemp) {
+      let celsius = fromVal;
+      if (fromUnit === 'Fahrenheit') celsius = (fromVal - 32) * (5 / 9);
+      if (fromUnit === 'Kelvin') celsius = fromVal - 273.15;
+
+      let result = celsius;
+      if (toUnit === 'Fahrenheit') result = celsius * (9 / 5) + 32;
+      if (toUnit === 'Kelvin') result = celsius + 273.15;
+      targetVal = Number(result.toFixed(2));
+    } else {
+      const baseVal = fromVal * (catData.rates[fromUnit] || 1);
+      targetVal = Number((baseVal / (catData.rates[toUnit] || 1)).toFixed(5));
+    }
+
+    toInput.value = targetVal;
+
+    // Update Formula Banner
+    const banner = document.getElementById('convFormulaBanner');
+    if (banner) {
+      const fromLabel = fromSelect.options[fromSelect.selectedIndex]?.text || fromUnit;
+      const toLabel = toSelect.options[toSelect.selectedIndex]?.text || toUnit;
+      banner.textContent = `${fromVal} ${fromLabel} = ${targetVal} ${toLabel}`;
+    }
+  },
+
+  convertReverse() {
+    const fromInput = document.getElementById('convInputFrom');
+    const toInput = document.getElementById('convInputTo');
+    const fromSelect = document.getElementById('convSelectFrom');
+    const toSelect = document.getElementById('convSelectTo');
+    if (!fromInput || !toInput || !fromSelect || !toSelect) return;
+
+    const toVal = parseFloat(toInput.value) || 0;
+    const fromUnit = fromSelect.value;
+    const toUnit = toSelect.value;
+    const catData = this.units[this.activeCategory];
+    if (!catData) return;
+
+    let sourceVal = 0;
+
+    if (catData.isTemp) {
+      let celsius = toVal;
+      if (toUnit === 'Fahrenheit') celsius = (toVal - 32) * (5 / 9);
+      if (toUnit === 'Kelvin') celsius = toVal - 273.15;
+
+      let result = celsius;
+      if (fromUnit === 'Fahrenheit') result = celsius * (9 / 5) + 32;
+      if (fromUnit === 'Kelvin') result = celsius + 273.15;
+      sourceVal = Number(result.toFixed(2));
+    } else {
+      const baseVal = toVal * (catData.rates[toUnit] || 1);
+      sourceVal = Number((baseVal / (catData.rates[fromUnit] || 1)).toFixed(5));
+    }
+
+    fromInput.value = sourceVal;
+
+    const banner = document.getElementById('convFormulaBanner');
+    if (banner) {
+      const fromLabel = fromSelect.options[fromSelect.selectedIndex]?.text || fromUnit;
+      const toLabel = toSelect.options[toSelect.selectedIndex]?.text || toUnit;
+      banner.textContent = `${sourceVal} ${fromLabel} = ${toVal} ${toLabel}`;
+    }
+  }
+};
+
+// ==========================================================================
+// 13. HISTORY & MEMORY MANAGER (Matches Screenshot 1 & 2)
+// ==========================================================================
+const HistoryManager = {
+  init() {
+    this.listEl = document.getElementById('historyList');
+    this.emptyStateEl = document.getElementById('historyEmptyState');
+    this.footerEl = document.getElementById('historyFooter');
+
+    const clearBtn = document.getElementById('historyClearBtn');
+    if (clearBtn) {
+      clearBtn.addEventListener('click', () => {
+        AppState.history = [];
+        AppState.save();
+        this.render();
+      });
+    }
+
+    const copyBtn = document.getElementById('historyCopyAllBtn');
+    if (copyBtn) {
+      copyBtn.addEventListener('click', () => {
+        const text = AppState.history.map(h => `${h.expression} ${h.result}`).join('\n');
+        navigator.clipboard.writeText(text);
+        showToast('History tape copied to clipboard');
+      });
+    }
+
+    this.render();
+  },
+
+  add(item) {
+    AppState.history.unshift(item);
+    AppState.save();
+    this.render();
+  },
+
+  render() {
+    if (!this.listEl) return;
+    const hasItems = AppState.history.length > 0;
+
+    if (this.emptyStateEl) this.emptyStateEl.style.display = hasItems ? 'none' : 'flex';
+    if (this.footerEl) this.footerEl.style.display = hasItems ? 'flex' : 'none';
+
+    // Clear dynamic cards
+    const cards = this.listEl.querySelectorAll('.history-item-card');
+    cards.forEach(c => c.remove());
+
+    AppState.history.forEach((item) => {
+      const card = document.createElement('div');
+      card.className = 'history-item-card';
+      card.innerHTML = `
+        <div class="h-expr">${item.expression}</div>
+        <div class="h-res">${item.result}</div>
+        ${item.subResult ? `<div class="h-sub">${item.subResult}</div>` : ''}
+      `;
+
+      card.addEventListener('click', () => {
+        SoundEngine.playClick();
+        // Recall value AND expression back into current active calculator
+        if (AppState.currentMode === 'feet-inches') {
+          AppState.arch.expression = item.expression || '';
+          AppState.arch.totalInches = MathEngine.parseDimension(item.result);
+          FeetInchesCalc.updateArchitectDisplay();
+        } else {
+          AppState.std.expression = item.expression || '';
+          AppState.std.currentVal = item.result.replace(/[^0-9.-]/g, '') || '0';
+          AppState.std.previousVal = null;
+          AppState.std.operator = null;
+          AppState.std.shouldResetDisplay = true;
+          StandardCalc.updateDisplay();
+        }
+        showToast(`Loaded ${item.result}`);
+      });
+
+      this.listEl.appendChild(card);
+    });
+  }
+};
+
+const MemoryManager = {
+  init() {
+    this.listEl = document.getElementById('memoryList');
+    this.emptyStateEl = document.getElementById('memoryEmptyState');
+    this.footerEl = document.getElementById('memoryFooter');
+
+    document.getElementById('btnMPlus')?.addEventListener('click', () => this.addCurrent(1));
+    document.getElementById('btnMMinus')?.addEventListener('click', () => this.addCurrent(-1));
+    document.getElementById('btnMS')?.addEventListener('click', () => this.storeCurrent());
+    document.getElementById('btnMR')?.addEventListener('click', () => this.recall());
+    document.getElementById('btnMC')?.addEventListener('click', () => this.clear());
+    document.getElementById('memoryClearAllBtn')?.addEventListener('click', () => this.clear());
+
+    this.render();
+  },
+
+  getCurrentValue() {
+    if (AppState.currentMode === 'feet-inches') {
+      return AppState.arch.totalInches;
+    }
+    return parseFloat(AppState.std.currentVal) || 0;
+  },
+
+  storeCurrent() {
+    SoundEngine.playClick();
+    const val = this.getCurrentValue();
+    AppState.memory.unshift(val);
+    AppState.save();
+    StandardCalc.updateMemoryButtons();
+    this.render();
+    showToast(`Stored ${val} in Memory`);
+  },
+
+  addCurrent(multiplier) {
+    SoundEngine.playClick();
+    const val = this.getCurrentValue() * multiplier;
+    if (AppState.memory.length > 0) {
+      AppState.memory[0] += val;
+    } else {
+      AppState.memory.push(val);
+    }
+    AppState.save();
+    StandardCalc.updateMemoryButtons();
+    this.render();
+  },
+
+  recall() {
+    SoundEngine.playClick();
+    if (AppState.memory.length === 0) return;
+    const val = AppState.memory[0];
+    if (AppState.currentMode === 'feet-inches') {
+      AppState.arch.expression = 'MR =';
+      AppState.arch.totalInches = val;
+      FeetInchesCalc.updateArchitectDisplay();
+    } else {
+      AppState.std.expression = 'MR =';
+      AppState.std.currentVal = String(val);
+      AppState.std.previousVal = null;
+      AppState.std.operator = null;
+      AppState.std.shouldResetDisplay = true;
+      StandardCalc.updateDisplay();
+    }
+    showToast(`Recalled ${val} from Memory`);
+  },
+
+  clear() {
+    SoundEngine.playClick();
+    AppState.memory = [];
+    AppState.save();
+    StandardCalc.updateMemoryButtons();
+    this.render();
+    showToast('Memory cleared');
+  },
+
+  render() {
+    if (!this.listEl) return;
+    const hasItems = AppState.memory.length > 0;
+    if (this.emptyStateEl) this.emptyStateEl.style.display = hasItems ? 'none' : 'flex';
+    if (this.footerEl) this.footerEl.style.display = hasItems ? 'flex' : 'none';
+
+    const cards = this.listEl.querySelectorAll('.history-item-card');
+    cards.forEach(c => c.remove());
+
+    AppState.memory.forEach((val, idx) => {
+      const card = document.createElement('div');
+      card.className = 'history-item-card';
+      card.innerHTML = `<div class="h-expr">Memory [${idx + 1}]</div><div class="h-res">${val}</div>`;
+      card.addEventListener('click', () => {
+        SoundEngine.playClick();
+        if (AppState.currentMode === 'feet-inches') {
+          AppState.arch.expression = 'MR =';
+          AppState.arch.totalInches = val;
+          FeetInchesCalc.updateArchitectDisplay();
+        } else {
+          AppState.std.expression = 'MR =';
+          AppState.std.currentVal = String(val);
+          AppState.std.previousVal = null;
+          AppState.std.operator = null;
+          AppState.std.shouldResetDisplay = true;
+          StandardCalc.updateDisplay();
+        }
+        showToast(`Loaded ${val} from Memory`);
+      });
+      this.listEl.appendChild(card);
+    });
+  }
+};
+
+// ==========================================================================
+// 13.5 INCH FRACTION & DECIMAL EQUIVALENTS (MACHINIST 64THS REFERENCE)
+// ==========================================================================
+const FractionChart = {
+  data: [],
+  activeFilter: 'all',
+
+  init() {
+    this.generateData();
+    this.render();
+    this.bindEvents();
+  },
+
+  generateData() {
+    this.data = [];
+    for (let i = 1; i <= 64; i++) {
+      const g = MathEngine.gcd(i, 64);
+      const num = i / g;
+      const den = 64 / g;
+      const val = i / 64.0;
+      const mm = (val * 25.4).toFixed(3);
+
+      let decStr;
+      if (i === 64) decStr = '1';
+      else if (i === 32) decStr = '.50';
+      else if (i === 16) decStr = '.25';
+      else if (i === 48) decStr = '.75';
+      else {
+        const s = val.toFixed(6).replace(/0+$/, '');
+        decStr = s.startsWith('0.') ? s.substring(1) : s;
+      }
+
+      const fracStr = (i === 64) ? '1' : `${num}/${den}`;
+      const unreducedFrac = `${i}/64`;
+
+      this.data.push({
+        step: i,
+        num,
+        den,
+        val,
+        fracStr,
+        unreducedFrac,
+        decStr,
+        mm
+      });
+    }
+  },
+
+  render() {
+    const container = document.getElementById('fractionChartContainer');
+    if (!container) return;
+
+    // 4 columns of 16 rows each
+    let html = '';
+    for (let c = 0; c < 4; c++) {
+      html += `<div class="frac-column" data-col="${c + 1}">`;
+      for (let r = 0; r < 16; r++) {
+        const idx = c * 16 + r;
+        const item = this.data[idx];
+        const isWhole = (item.den === 1);
+
+        html += `
+          <div class="fraction-row" data-step="${item.step}" data-den="${item.den}" data-frac="${item.fracStr}" data-dec="${item.decStr}" title="${item.fracStr}″ = ${item.decStr}">
+            <span class="frac-indent"></span>
+            ${isWhole 
+              ? `<span class="frac-whole">1</span>` 
+              : `<span class="frac-box"><span class="frac-n">${item.num}</span><span class="frac-d">${item.den}</span></span>`
+            }
+            <span class="frac-rule"></span>
+            <span class="frac-dec">${item.decStr}</span>
+          </div>
+        `;
+      }
+      html += `</div>`;
+    }
+
+    container.innerHTML = html;
+  },
+
+  bindEvents() {
+    const input = document.getElementById('fractionSearchInput');
+    const clearBtn = document.getElementById('fractionSearchClearBtn');
+    const container = document.getElementById('fractionChartContainer');
+
+    if (input) {
+      input.addEventListener('input', () => {
+        this.search(input.value);
+      });
+
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          input.value = '';
+          this.search('');
+        }
+      });
+    }
+
+    if (clearBtn) {
+      clearBtn.addEventListener('click', () => {
+        if (input) {
+          input.value = '';
+          input.focus();
+        }
+        this.search('');
+      });
+    }
+
+    if (container) {
+      container.addEventListener('click', (e) => {
+        const row = e.target.closest('.fraction-row');
+        if (!row) return;
+
+        const step = parseInt(row.dataset.step, 10);
+        const item = this.data[step - 1];
+        if (!item) return;
+
+        if (input) input.value = item.fracStr;
+        this.highlightRow(row, item);
+      });
+    }
+
+    // Filter pills
+    document.querySelectorAll('.frac-pill').forEach(pill => {
+      pill.addEventListener('click', () => {
+        document.querySelectorAll('.frac-pill').forEach(p => p.classList.remove('active'));
+        pill.classList.add('active');
+        this.filterByDenominator(pill.dataset.filter);
+      });
+    });
+  },
+
+  search(query) {
+    const raw = (query || '').trim();
+    if (!raw) {
+      this.clearHighlight();
+      return;
+    }
+
+    // Normalize: remove quotes, spaces, in/inch
+    let clean = raw.replace(/["″']/g, '').replace(/\s*(?:in|inches|inch)\b/i, '').trim();
+
+    // Check if input is a decimal: e.g. .375 or 0.375
+    let decNum = NaN;
+    if (clean.startsWith('.')) {
+      decNum = parseFloat('0' + clean);
+    } else if (!isNaN(parseFloat(clean)) && !clean.includes('/')) {
+      decNum = parseFloat(clean);
+    }
+
+    let matchItem = null;
+
+    if (!isNaN(decNum)) {
+      // Find closest or exact match in 64ths
+      let minDiff = 1e9;
+      for (const it of this.data) {
+        const diff = Math.abs(it.val - decNum);
+        if (diff < minDiff) {
+          minDiff = diff;
+          matchItem = it;
+        }
+      }
+      // Only match if within 0.008 of one of the 64ths
+      if (minDiff > 0.008) {
+        matchItem = null;
+      }
+    } else if (clean.includes('/')) {
+      // Fraction like 3/8 or 24/64
+      const parts = clean.split('/');
+      const num = parseInt(parts[0], 10);
+      const den = parseInt(parts[1], 10);
+      if (!isNaN(num) && !isNaN(den) && den > 0) {
+        const red = MathEngine.reduceFraction(num, den);
+        const fracStr = (red.num === red.den && red.num === 1) ? '1' : `${red.num}/${red.den}`;
+        matchItem = this.data.find(it => it.fracStr === fracStr || (it.num === red.num && it.den === red.den));
+      }
+    } else if (clean === '1') {
+      matchItem = this.data[63];
+    }
+
+    if (matchItem) {
+      const container = document.getElementById('fractionChartContainer');
+      const targetRow = container?.querySelector(`.fraction-row[data-step="${matchItem.step}"]`);
+      if (targetRow) {
+        this.highlightRow(targetRow, matchItem);
+      }
+    } else {
+      this.clearHighlight();
+    }
+  },
+
+  highlightRow(row, item) {
+    const container = document.getElementById('fractionChartContainer');
+    container?.querySelectorAll('.fraction-row').forEach(r => {
+      r.classList.remove('highlighted');
+    });
+
+    row.classList.add('highlighted');
+    row.classList.remove('dimmed');
+  },
+
+  clearHighlight() {
+    const container = document.getElementById('fractionChartContainer');
+    container?.querySelectorAll('.fraction-row').forEach(r => {
+      r.classList.remove('highlighted');
+    });
+    // Re-apply denominator filter if active
+    if (this.activeFilter && this.activeFilter !== 'all') {
+      this.filterByDenominator(this.activeFilter);
+    }
+  },
+
+  filterByDenominator(filter) {
+    this.activeFilter = filter;
+    const container = document.getElementById('fractionChartContainer');
+    if (!container) return;
+
+    const rows = container.querySelectorAll('.fraction-row');
+    if (filter === 'all') {
+      rows.forEach(r => r.classList.remove('dimmed'));
+      return;
+    }
+
+    const targetDen = parseInt(filter, 10);
+    rows.forEach(r => {
+      const rowDen = parseInt(r.dataset.den, 10);
+      if (rowDen <= targetDen || r.classList.contains('highlighted')) {
+        r.classList.remove('dimmed');
+      } else {
+        r.classList.add('dimmed');
+      }
+    });
+  }
+};
+
+// ==========================================================================
+// 13.8 CALCULATOR MODE SWITCHER (STANDARD, SCIENTIFIC, ARCHITECTURAL)
+// ==========================================================================
+const CalculatorModeSwitcher = {
+  currentSubMode: 'standard', // 'standard', 'scientific', 'architectural'
+
+  init() {
+    const btn = document.getElementById('headerSciToggleBtn');
+    const dropdown = document.getElementById('headerModeDropdown');
+
+    if (btn) {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.toggleDropdown();
+      });
+    }
+
+    if (dropdown) {
+      dropdown.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const item = e.target.closest('.mode-dropdown-item');
+        if (!item) return;
+        const mode = item.dataset.calcMode;
+        if (mode) {
+          this.setSubMode(mode);
+          this.closeDropdown();
+        }
+      });
+    }
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#headerCalcSwitcher')) {
+        this.closeDropdown();
+      }
+    });
+
+    this.updateUI();
+  },
+
+  toggleDropdown() {
+    const dropdown = document.getElementById('headerModeDropdown');
+    const btn = document.getElementById('headerSciToggleBtn');
+    if (!dropdown || !btn) return;
+
+    const isOpen = dropdown.style.display === 'flex';
+    if (isOpen) {
+      this.closeDropdown();
+    } else {
+      dropdown.style.display = 'flex';
+      btn.classList.add('open');
+      btn.setAttribute('aria-expanded', 'true');
+    }
+  },
+
+  closeDropdown() {
+    const dropdown = document.getElementById('headerModeDropdown');
+    const btn = document.getElementById('headerSciToggleBtn');
+    if (dropdown) dropdown.style.display = 'none';
+    if (btn) {
+      btn.classList.remove('open');
+      btn.setAttribute('aria-expanded', 'false');
+    }
+  },
+
+  cycleNext() {
+    const modes = ['standard', 'scientific', 'architectural'];
+    const idx = modes.indexOf(this.currentSubMode);
+    const nextIdx = (idx + 1) % modes.length;
+    this.setSubMode(modes[nextIdx]);
+  },
+
+  setSubMode(mode) {
+    this.currentSubMode = mode;
+    AppState.lastSubMode = mode;
+    try {
+      localStorage.setItem('wincalc_calc_submode', mode);
+    } catch (e) {}
+    SoundEngine.playClick();
+
+    if (mode === 'standard') {
+      StandardCalc.setScientific(false);
+      switchMode('standard');
+      showToast('Standard Calculator');
+    } else if (mode === 'scientific') {
+      StandardCalc.setScientific(true);
+      switchMode('standard');
+      showToast('Scientific Calculator');
+    } else if (mode === 'architectural') {
+      switchMode('feet-inches');
+      showToast('Architectural (Feet & Inches) Calculator');
+    }
+
+    this.currentSubMode = mode;
+    this.updateUI();
+  },
+
+  updateUI() {
+    const btn = document.getElementById('headerSciToggleBtn');
+    const dropdown = document.getElementById('headerModeDropdown');
+    const titleEl = document.getElementById('currentModeTitle');
+
+    if (titleEl && (AppState.currentMode === 'standard' || AppState.currentMode === 'feet-inches')) {
+      titleEl.textContent = 'Calculator';
+    }
+
+    const info = {
+      'standard': { icon: '🧮', text: 'Standard' },
+      'scientific': { icon: '🔬', text: 'Scientific' },
+      'architectural': { icon: '📐', text: 'Architectural' }
+    }[this.currentSubMode] || { icon: '🧮', text: 'Standard' };
+
+    if (btn) {
+      const iconSpan = btn.querySelector('.toggle-icon');
+      const textSpan = btn.querySelector('.toggle-text');
+      if (iconSpan) iconSpan.textContent = info.icon;
+      if (textSpan) textSpan.textContent = info.text;
+    }
+
+    if (dropdown) {
+      dropdown.querySelectorAll('.mode-dropdown-item').forEach(item => {
+        const isActive = item.dataset.calcMode === this.currentSubMode;
+        item.classList.toggle('active', isActive);
+        const checkSpan = item.querySelector('.mode-check');
+        if (checkSpan) checkSpan.textContent = isActive ? '✓' : '';
+      });
+    }
+
+    // Synchronize drawer selection
+    const drawerTarget = (this.currentSubMode === 'architectural') ? 'feet-inches' : 'standard';
+    document.querySelectorAll('.drawer-item').forEach(item => {
+      item.classList.toggle('active', item.dataset.mode === drawerTarget);
+    });
+  }
+};
+
+// ==========================================================================
+// 14. UI & NAVIGATION ORCHESTRATOR
+// ==========================================================================
+function switchMode(modeKey) {
+  AppState.currentMode = modeKey;
+  try {
+    localStorage.setItem('wincalc_last_mode', modeKey);
+  } catch (e) {}
+
+  // Update Drawer active highlight
+  document.querySelectorAll('.drawer-item').forEach(item => {
+    item.classList.toggle('active', item.dataset.mode === modeKey);
+  });
+
+  // Mode title dictionary
+  const titles = {
+    'standard': 'Calculator',
+    'feet-inches': 'Calculator',
+    'fraction-chart': 'Inch Fraction and Decimal Equivalents',
+    'scientific': 'Scientific',
+    'date-calc': 'Date calculation',
+    'area-takeoff': 'Area & Materials Takeoff',
+    'volume-concrete': 'Volume & Concrete',
+    'roof-stairs': 'Roof Pitch & Stairs',
+    'architect-scale': 'Architectural Scale Ruler',
+    'converter': 'Converter',
+    'settings': 'Settings'
+  };
+
+  const titleEl = document.getElementById('currentModeTitle');
+  if (titleEl) {
+    titleEl.textContent = titles[modeKey] || 'Calculator';
+  }
+
+  // Show the Calculator mode switcher when in Standard or Feet & Inches mode
+  const headerCalcSwitcher = document.getElementById('headerCalcSwitcher');
+  const isCalcMode = (modeKey === 'standard' || modeKey === 'feet-inches');
+  if (headerCalcSwitcher) {
+    headerCalcSwitcher.style.display = isCalcMode ? 'inline-flex' : 'none';
+  }
+
+  if (modeKey === 'feet-inches') {
+    CalculatorModeSwitcher.currentSubMode = 'architectural';
+    CalculatorModeSwitcher.updateUI();
+  } else if (modeKey === 'standard') {
+    CalculatorModeSwitcher.currentSubMode = StandardCalc.isScientificAlongside ? 'scientific' : 'standard';
+    CalculatorModeSwitcher.updateUI();
+  }
+
+  // Hide all views, activate selected
+  document.querySelectorAll('.calc-view').forEach(v => v.classList.remove('active'));
+
+  if (modeKey === 'converter') {
+    const convView = document.getElementById('view-converter');
+    if (convView) convView.classList.add('active');
+    UnitConverter.convert();
+  } else if (modeKey.startsWith('conv-')) {
+    const convView = document.getElementById('view-converter');
+    if (convView) convView.classList.add('active');
+    const cat = modeKey.replace('conv-', '');
+    UnitConverter.setCategory(cat);
+  } else {
+    const targetView = document.getElementById(`view-${modeKey}`);
+    if (targetView) targetView.classList.add('active');
+    if (modeKey === 'fraction-chart') {
+      setTimeout(() => {
+        document.getElementById('fractionSearchInput')?.focus();
+      }, 100);
+    }
+  }
+
+  // Close drawer if open
+  closeDrawer();
+}
+
+function openDrawer() {
+  document.getElementById('navDrawer')?.classList.add('open');
+  document.getElementById('drawerBackdrop')?.classList.add('active');
+}
+
+function closeDrawer() {
+  document.getElementById('navDrawer')?.classList.remove('open');
+  document.getElementById('drawerBackdrop')?.classList.remove('active');
+}
+
+function showToast(msg) {
+  const toast = document.getElementById('toastNotification');
+  if (!toast) return;
+  toast.textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(() => {
+    toast.classList.remove('show');
+  }, 2400);
+}
+
+function copyTextToClipboard(text, targetEl) {
+  if (!text || text.trim() === '') return;
+  const clean = text.trim();
+
+  const handleSuccess = () => {
+    SoundEngine.playClick();
+    showToast(`Copied to clipboard: ${clean}`);
+    if (targetEl) {
+      targetEl.classList.remove('copied-flash');
+      void targetEl.offsetWidth; // trigger reflow for animation restart
+      targetEl.classList.add('copied-flash');
+      setTimeout(() => targetEl.classList.remove('copied-flash'), 450);
+    }
+  };
+
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(clean)
+      .then(handleSuccess)
+      .catch(() => {
+        fallbackCopy(clean);
+        handleSuccess();
+      });
+  } else {
+    fallbackCopy(clean);
+    handleSuccess();
+  }
+}
+
+function fallbackCopy(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.focus();
+  ta.select();
+  try {
+    document.execCommand('copy');
+  } catch (e) {}
+  ta.remove();
+}
+
+function toggleHistoryPanel(forceState) {
+  SoundEngine.playClick();
+  const histPanel = document.getElementById('historyPanel');
+  const toggleBtn = document.getElementById('historyToggleBtn');
+  if (!histPanel) return;
+
+  if (typeof forceState === 'boolean') {
+    AppState.isHistoryPanelOpen = forceState;
+  } else {
+    AppState.isHistoryPanelOpen = !AppState.isHistoryPanelOpen;
+  }
+
+  const isOpen = AppState.isHistoryPanelOpen;
+  histPanel.classList.toggle('collapsed', !isOpen);
+  if (toggleBtn) {
+    toggleBtn.classList.toggle('active', isOpen);
+    toggleBtn.setAttribute('aria-expanded', String(isOpen));
+  }
+
+  try {
+    localStorage.setItem('wincalc_history_open', String(isOpen));
+  } catch (e) {}
+
+  showToast(isOpen ? 'History & Memory panel opened' : 'History & Memory panel collapsed');
+}
+
+// ==========================================================================
+// 15. INITIALIZATION & EVENT BINDINGS
+// ==========================================================================
+document.addEventListener('DOMContentLoaded', () => {
+  AppState.load();
+
+  // Apply Theme
+  document.body.setAttribute('data-theme', AppState.theme);
+  const themeSetting = document.getElementById('settingTheme');
+  if (themeSetting) themeSetting.value = AppState.theme;
+
+  const precisionSetting = document.getElementById('settingPrecision');
+  if (precisionSetting) precisionSetting.value = String(AppState.precision);
+
+  // Initialize Sub-Controllers
+  StandardCalc.init();
+  FeetInchesCalc.init();
+  ScientificCalc.init();
+  DateCalc.init();
+  AreaTakeoff.init();
+  VolumeConcrete.init();
+  RoofStairs.init();
+  ScaleTool.init();
+  UnitConverter.init();
+  FractionChart.init();
+  CalculatorModeSwitcher.init();
+  HistoryManager.init();
+  MemoryManager.init();
+
+  // Restore Last Visited Mode / Calculator Page on Startup
+  const lastMode = AppState.currentMode || 'standard';
+  const lastSubMode = AppState.lastSubMode || localStorage.getItem('wincalc_calc_submode');
+
+  if (lastMode === 'standard') {
+    if (lastSubMode === 'scientific') {
+      StandardCalc.setScientific(true);
+      CalculatorModeSwitcher.currentSubMode = 'scientific';
+    } else {
+      StandardCalc.setScientific(false);
+      CalculatorModeSwitcher.currentSubMode = 'standard';
+    }
+    switchMode('standard');
+    CalculatorModeSwitcher.updateUI();
+  } else if (lastMode === 'feet-inches' || (lastMode === 'standard' && lastSubMode === 'architectural')) {
+    CalculatorModeSwitcher.currentSubMode = 'architectural';
+    switchMode('feet-inches');
+    CalculatorModeSwitcher.updateUI();
+  } else if (lastMode === 'converter' || lastMode.startsWith('conv-')) {
+    switchMode(lastMode);
+    const lastCat = localStorage.getItem('wincalc_last_conv_cat');
+    if (lastCat) UnitConverter.setCategory(lastCat);
+  } else {
+    switchMode(lastMode);
+  }
+
+  // Drawer Toggle Handlers
+  document.getElementById('hamburgerBtn')?.addEventListener('click', openDrawer);
+  document.getElementById('drawerToggleCloseBtn')?.addEventListener('click', closeDrawer);
+  document.getElementById('drawerBackdrop')?.addEventListener('click', closeDrawer);
+
+  // Navigation Drawer Menu Items
+  document.querySelectorAll('.drawer-item').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.mode;
+      if (mode) switchMode(mode);
+    });
+  });
+
+  // Standard Keypad Click Handler
+  const stdKeypad = document.querySelector('.std-keypad');
+  if (stdKeypad) {
+    stdKeypad.addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+
+      if (btn.dataset.num !== undefined) {
+        StandardCalc.handleNumber(btn.dataset.num);
+      } else if (btn.dataset.stdAction) {
+        const action = btn.dataset.stdAction;
+        if (action === 'decimal') StandardCalc.handleDecimal();
+        else if (action === 'op') StandardCalc.handleOperator(btn.dataset.op);
+        else if (action === 'equals') StandardCalc.handleEquals();
+        else if (action === 'c') StandardCalc.handleClear();
+        else if (action === 'ce') StandardCalc.handleClearEntry();
+        else if (action === 'backspace') StandardCalc.handleBackspace();
+        else if (action === 'negate') StandardCalc.handleNegate();
+        else if (action === 'percent') StandardCalc.handlePercent();
+        else if (action === 'square') StandardCalc.handleSquare();
+        else if (action === 'sqrt') StandardCalc.handleSqrt();
+        else if (action === 'reciprocal') StandardCalc.handleReciprocal();
+      }
+    });
+  }
+
+  // Architect Keypad Click Handler
+  const archKeypad = document.querySelector('.arch-keypad');
+  if (archKeypad) {
+    archKeypad.addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      const key = btn.dataset.archKey;
+      if (key) FeetInchesCalc.handleKey(key);
+    });
+  }
+
+  // Quick Fractions Strip Handler
+  document.querySelectorAll('[data-arch-frac]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const frac = parseFloat(btn.dataset.archFrac);
+      FeetInchesCalc.handleQuickFraction(frac);
+    });
+  });
+
+  // Scientific Keypad Click Handler
+  const sciKeypad = document.querySelector('.sci-keypad');
+  if (sciKeypad) {
+    sciKeypad.addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      if (btn.dataset.sciNum) StandardCalc.handleNumber(btn.dataset.sciNum);
+      if (btn.dataset.sciOp) StandardCalc.handleOperator(btn.dataset.sciOp);
+      if (btn.dataset.sciFn) ScientificCalc.handleFunction(btn.dataset.sciFn);
+      if (btn.dataset.sciAction === 'equals') StandardCalc.handleEquals();
+    });
+  }
+
+  // History & Memory Tabs
+  const tabHistory = document.getElementById('tabHistoryBtn');
+  const tabMemory = document.getElementById('tabMemoryBtn');
+  const panelHistory = document.getElementById('panelHistory');
+  const panelMemory = document.getElementById('panelMemory');
+
+  tabHistory?.addEventListener('click', () => {
+    tabHistory.classList.add('active');
+    tabMemory?.classList.remove('active');
+    if (panelHistory) panelHistory.style.display = 'flex';
+    if (panelMemory) panelMemory.style.display = 'none';
+  });
+
+  tabMemory?.addEventListener('click', () => {
+    tabMemory.classList.add('active');
+    tabHistory?.classList.remove('active');
+    if (panelMemory) panelMemory.style.display = 'flex';
+    if (panelHistory) panelHistory.style.display = 'none';
+  });
+
+  // Collapsible History & Memory Panel
+  const histPanel = document.getElementById('historyPanel');
+  const histToggleBtn = document.getElementById('historyToggleBtn');
+  if (histPanel) {
+    histPanel.classList.toggle('collapsed', !AppState.isHistoryPanelOpen);
+  }
+  if (histToggleBtn) {
+    histToggleBtn.classList.toggle('active', AppState.isHistoryPanelOpen);
+    histToggleBtn.setAttribute('aria-expanded', String(AppState.isHistoryPanelOpen));
+    histToggleBtn.addEventListener('click', () => toggleHistoryPanel());
+  }
+  document.getElementById('historyPanelCollapseBtn')?.addEventListener('click', () => toggleHistoryPanel(false));
+
+  // Titlebar Theme Toggle Button
+  document.getElementById('themeToggleBtn')?.addEventListener('click', () => {
+    const newTheme = AppState.theme === 'light' ? 'dark' : 'light';
+    AppState.theme = newTheme;
+    document.body.setAttribute('data-theme', newTheme);
+    if (themeSetting) themeSetting.value = newTheme;
+    AppState.save();
+  });
+
+  // Settings Handlers
+  themeSetting?.addEventListener('change', (e) => {
+    AppState.theme = e.target.value;
+    document.body.setAttribute('data-theme', AppState.theme);
+    AppState.save();
+  });
+
+  precisionSetting?.addEventListener('change', (e) => {
+    AppState.precision = parseInt(e.target.value, 10);
+    AppState.save();
+    FeetInchesCalc.updateArchitectDisplay();
+    const pStr = AppState.precision === 1 ? '1″' : `1/${AppState.precision}″`;
+    showToast(`Precision set to ${pStr}`);
+  });
+
+  document.getElementById('settingSound')?.addEventListener('change', (e) => {
+    SoundEngine.enabled = e.target.value === 'on';
+  });
+
+  document.getElementById('clearAllDataBtn')?.addEventListener('click', () => {
+    if (confirm('Clear all calculation history and saved settings?')) {
+      localStorage.clear();
+      location.reload();
+    }
+  });
+
+  // Click-to-Copy Main Output Results
+  document.querySelectorAll('.display-container').forEach(dc => {
+    dc.setAttribute('title', 'Click to copy result');
+    dc.addEventListener('click', (e) => {
+      // If user clicked a unit chip, scale strip, or child interactive element, let its own handler handle it
+      if (e.target.closest('.unit-chip') || e.target.closest('.arch-scale-strip') || e.target.closest('.accuracy-badge')) {
+        return;
+      }
+      const display = dc.querySelector('.primary-display') || dc;
+      const text = (display.textContent || '').trim();
+      if (text) {
+        copyTextToClipboard(text, display);
+      }
+    });
+  });
+
+  // Click-to-Copy Individual Secondary Unit Chips (Feet & Inches - copies number with associated unit symbol)
+  document.querySelectorAll('.arch-multi-units-strip .unit-chip').forEach(chip => {
+    chip.setAttribute('title', 'Click to copy number with unit symbol');
+    chip.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const numEl = chip.querySelector('.chip-num');
+      const text = (numEl ? numEl.textContent : chip.textContent).trim();
+      if (text) {
+        copyTextToClipboard(text, chip);
+      }
+    });
+  });
+
+  document.querySelectorAll('.takeoff-result-box, .date-result-box, .scale-calc-result').forEach(box => {
+    box.setAttribute('title', 'Click to copy result');
+    box.addEventListener('click', () => {
+      const hero = box.querySelector('.hero-sqft, .result-headline, .scale-calc-value') || box;
+      const text = (hero.textContent || '').trim();
+      if (text) {
+        copyTextToClipboard(text, box);
+      }
+    });
+  });
+
+  // Full Keyboard Support
+  window.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+
+    if (e.ctrlKey && e.key.toLowerCase() === 'm') {
+      e.preventDefault();
+      document.getElementById('navDrawer')?.classList.contains('open') ? closeDrawer() : openDrawer();
+      return;
+    }
+
+    if (e.ctrlKey && e.key.toLowerCase() === 's' && (AppState.currentMode === 'standard' || AppState.currentMode === 'feet-inches')) {
+      e.preventDefault();
+      CalculatorModeSwitcher.cycleNext();
+      return;
+    }
+
+    if (e.ctrlKey && e.key.toLowerCase() === 'h') {
+      e.preventDefault();
+      toggleHistoryPanel();
+      return;
+    }
+
+    if (AppState.currentMode === 'feet-inches') {
+      if (e.key >= '0' && e.key <= '9') {
+        e.preventDefault();
+        FeetInchesCalc.appendToken(e.key);
+      } else if (e.key === '.') {
+        e.preventDefault();
+        FeetInchesCalc.appendToken('.');
+      } else if (e.key === ' ') {
+        e.preventDefault();
+        FeetInchesCalc.appendToken(' ');
+      } else if (e.key === "'" || e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        FeetInchesCalc.appendToken('′ ');
+      } else if (e.key === '"' || e.key.toLowerCase() === 'i') {
+        e.preventDefault();
+        FeetInchesCalc.appendToken('″');
+      } else if (e.key === '/') {
+        e.preventDefault();
+        const trimmed = AppState.arch.currentInputToken.trim();
+        const hasNumberAtEnd = /\d+$/.test(trimmed);
+        if (hasNumberAtEnd && !trimmed.includes('/') && !trimmed.endsWith('″')) {
+          FeetInchesCalc.appendToken('/');
+        } else if (trimmed === '' && AppState.arch.totalInches > 0) {
+          FeetInchesCalc.handleOperator('÷');
+        } else {
+          FeetInchesCalc.appendToken('/');
+        }
+      } else if (e.key === '+' || e.key === '-') {
+        e.preventDefault();
+        // If hyphen '-' is typed right after feet or digit as a carpenter separator (e.g. 4'-7 or 4-7):
+        if (e.key === '-' && AppState.arch.currentInputToken.length > 0 && (/\d+$/.test(AppState.arch.currentInputToken) || AppState.arch.currentInputToken.endsWith('′') || AppState.arch.currentInputToken.endsWith('′ '))) {
+          FeetInchesCalc.appendToken('-');
+        } else {
+          FeetInchesCalc.handleOperator(e.key === '-' ? '−' : '+');
+        }
+      } else if (e.key === '*' || e.key.toLowerCase() === 'x') {
+        e.preventDefault();
+        FeetInchesCalc.handleOperator('×');
+      } else if (e.key === 'Enter' || e.key === '=') {
+        e.preventDefault();
+        FeetInchesCalc.handleEquals();
+      } else if (e.key === 'Backspace') {
+        e.preventDefault();
+        FeetInchesCalc.handleKey('⌫');
+      } else if (e.key === 'Escape' || e.key === 'Delete') {
+        e.preventDefault();
+        FeetInchesCalc.handleKey('C');
+      }
+    } else {
+      // Standard Calculator
+      if (e.key >= '0' && e.key <= '9') StandardCalc.handleNumber(e.key);
+      else if (e.key === '.') StandardCalc.handleDecimal();
+      else if (e.key === '+') StandardCalc.handleOperator('+');
+      else if (e.key === '-') StandardCalc.handleOperator('−');
+      else if (e.key === '*' || e.key === 'x') StandardCalc.handleOperator('×');
+      else if (e.key === '/') {
+        e.preventDefault();
+        StandardCalc.handleOperator('÷');
+      } else if (e.key === 'Enter' || e.key === '=') {
+        e.preventDefault();
+        StandardCalc.handleEquals();
+      } else if (e.key === 'Backspace') StandardCalc.handleBackspace();
+      else if (e.key === 'Escape') StandardCalc.handleClear();
+      else if (e.key === '%') StandardCalc.handlePercent();
+    }
+  });
+
+  // PWA Service Worker Registration & Install Prompt
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js')
+      .then(reg => console.log('[PWA] ServiceWorker registered', reg.scope))
+      .catch(err => console.warn('[PWA] SW registration failed', err));
+  }
+
+  let deferredPrompt;
+  const pwaInstallBtn = document.getElementById('pwaInstallBtn');
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    if (pwaInstallBtn) {
+      pwaInstallBtn.style.display = 'inline-flex';
+      pwaInstallBtn.addEventListener('click', async () => {
+        if (!deferredPrompt) return;
+        deferredPrompt.prompt();
+        const { outcome } = await deferredPrompt.userChoice;
+        if (outcome === 'accepted') {
+          pwaInstallBtn.style.display = 'none';
+        }
+        deferredPrompt = null;
+      });
+    }
+  });
+
+  window.addEventListener('appinstalled', () => {
+    if (pwaInstallBtn) pwaInstallBtn.style.display = 'none';
+    showToast('Windows Calculator App installed successfully!');
+  });
+});

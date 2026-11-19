@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e242b"/>
+      <stop offset="100%" stop-color="#0f1317"/>
+    </linearGradient>
+    <linearGradient id="tapeGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fbbf24"/>
+      <stop offset="30%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+    <linearGradient id="metalGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#94a3b8"/>
+      <stop offset="50%" stop-color="#cbd5e1"/>
+      <stop offset="100%" stop-color="#64748b"/>
+    </linearGradient>
+    <filter id="dropShadow" x="-10%" y="-10%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#000" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+
+  <!-- App Rounded Base -->
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#bgGrad)"/>
+  <rect x="20" y="20" width="472" height="472" rx="104" fill="none" stroke="#334155" stroke-width="4"/>
+
+  <!-- Construction Framing Square Graphic -->
+  <path d="M 120 100 L 392 100 L 392 144 L 164 144 L 164 360 L 120 360 Z" 
+        fill="#f59e0b" filter="url(#dropShadow)"/>
+  <!-- Framing diagonal brace with angle scale -->
+  <line x1="164" y1="360" x2="392" y2="144" stroke="#fbbf24" stroke-width="8" stroke-dasharray="16 8"/>
+
+  <!-- Fraction Display Badge: 7/16" -->
+  <g transform="translate(240, 190)">
+    <rect x="-35" y="-55" width="170" height="120" rx="16" fill="#181d24" stroke="#f59e0b" stroke-width="3"/>
+    <!-- Numerator 7 -->
+    <text x="5" y="-12" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" 
+          font-size="44" font-weight="900" fill="#fbbf24" text-anchor="middle">7</text>
+    <!-- Fraction Bar -->
+    <line x1="-15" y1="3" x2="115" y2="3" stroke="#f59e0b" stroke-width="5" stroke-linecap="round"/>
+    <!-- Denominator 16 -->
+    <text x="50" y="52" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" 
+          font-size="44" font-weight="900" fill="#f8fafc" text-anchor="middle">16</text>
+    <text x="88" y="26" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" 
+          font-size="34" font-weight="900" fill="#f59e0b" text-anchor="middle">″</text>
+  </g>
+
+  <!-- Yellow Steel Tape Measure Blade Across Bottom -->
+  <g transform="translate(36, 330)" filter="url(#dropShadow)">
+    <rect x="0" y="0" width="440" height="96" rx="12" fill="url(#tapeGrad)" stroke="#b45309" stroke-width="3"/>
+    
+    <!-- Top tape edge highlight -->
+    <line x1="2" y1="3" x2="438" y2="3" stroke="#fef08a" stroke-width="3"/>
+    
+    <!-- Tape End Hook (Steel Clip) -->
+    <path d="M 0 0 L 24 0 L 24 96 L 0 96 L 0 108 L -14 108 L -14 0 Z" fill="url(#metalGrad)" stroke="#475569" stroke-width="2"/>
+    <circle cx="12" cy="30" r="4" fill="#334155"/>
+    <circle cx="12" cy="66" r="4" fill="#334155"/>
+
+    <!-- Ruler Ticks & Inches -->
+    <!-- 16ths, 8ths, 4ths, Halves, and Inch marks -->
+    <!-- Repeated graduation ticks -->
+    <!-- Tick 1" at x=100 -->
+    <line x1="40" y1="0" x2="40" y2="22" stroke="#1f2937" stroke-width="3"/>
+    <line x1="55" y1="0" x2="55" y2="14" stroke="#1f2937" stroke-width="2"/>
+    <line x1="70" y1="0" x2="70" y2="30" stroke="#1f2937" stroke-width="3.5"/>
+    <line x1="85" y1="0" x2="85" y2="14" stroke="#1f2937" stroke-width="2"/>
+    <line x1="100" y1="0" x2="100" y2="44" stroke="#1f2937" stroke-width="4.5"/>
+    <line x1="115" y1="0" x2="115" y2="14" stroke="#1f2937" stroke-width="2"/>
+    <line x1="130" y1="0" x2="130" y2="30" stroke="#1f2937" stroke-width="3.5"/>
+    <line x1="145" y1="0" x2="145" y2="14" stroke="#1f2937" stroke-width="2"/>
+    
+    <!-- Major mark: 1 FOOT / Red Stud Mark -->
+    <rect x="156" y="8" width="46" height="54" rx="6" fill="#dc2626"/>
+    <text x="179" y="47" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" 
+          font-size="34" font-weight="900" fill="#ffffff" text-anchor="middle">1′</text>
+    <line x1="160" y1="0" x2="160" y2="60" stroke="#991b1b" stroke-width="5"/>
+
+    <line x1="185" y1="0" x2="185" y2="14" stroke="#1f2937" stroke-width="2"/>
+    <line x1="200" y1="0" x2="200" y2="30" stroke="#1f2937" stroke-width="3.5"/>
+    <line x1="215" y1="0" x2="215" y2="14" stroke="#1f2937" stroke-width="2"/>
+    <line x1="230" y1="0" x2="230" y2="44" stroke="#1f2937" stroke-width="4.5"/>
+    <line x1="245" y1="0" x2="245" y2="14" stroke="#1f2937" stroke-width="2"/>
+    <line x1="260" y1="0" x2="260" y2="30" stroke="#1f2937" stroke-width="3.5"/>
+    <line x1="275" y1="0" x2="275" y2="14" stroke="#1f2937" stroke-width="2"/>
+
+    <!-- 2" mark -->
+    <line x1="290" y1="0" x2="290" y2="60" stroke="#1f2937" stroke-width="5"/>
+    <text x="312" y="52" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" 
+          font-size="36" font-weight="900" fill="#111827" text-anchor="middle">2″</text>
+
+    <line x1="335" y1="0" x2="335" y2="22" stroke="#1f2937" stroke-width="3"/>
+    <line x1="350" y1="0" x2="350" y2="32" stroke="#1f2937" stroke-width="3.5"/>
+    <line x1="365" y1="0" x2="365" y2="22" stroke="#1f2937" stroke-width="3"/>
+    <line x1="380" y1="0" x2="380" y2="44" stroke="#1f2937" stroke-width="4.5"/>
+    <line x1="395" y1="0" x2="395" y2="22" stroke="#1f2937" stroke-width="3"/>
+    <line x1="410" y1="0" x2="410" y2="32" stroke="#1f2937" stroke-width="3.5"/>
+    <line x1="425" y1="0" x2="425" y2="22" stroke="#1f2937" stroke-width="3"/>
+
+    <!-- Highlighted arrow point -->
+    <polygon points="260,86 250,70 270,70" fill="#dc2626"/>
+  </g>
+</svg>

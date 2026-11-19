@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+  <title>Calculator - Windows 11 Architect Edition</title>
+  
+  <!-- PWA & Mobile Meta Tags -->
+  <meta name="description" content="Windows 11 style Calculator with Architectural Feet & Inches, Fractional Math, Scales, Area, Volume, Framing, and Unit Converters for Architects and Builders.">
+  <meta name="theme-color" content="#f3f3f3">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Calculator">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="apple-touch-icon" href="icon-192.png">
+
+  <!-- Windows 11 Fluent Stylesheet -->
+  <link rel="stylesheet" href="style.css?v=26">
+</head>
+<body data-theme="light">
+
+  <!-- App Shell -->
+  <div class="window-shell" id="windowShell">
+
+    <!-- App Body (Drawer + Main Stage + History Panel) -->
+    <div class="app-body">
+
+      <!-- ==================================================== -->
+      <!-- LEFT SLIDE-OUT NAVIGATION DRAWER (HAMBURGER MENU)    -->
+      <!-- Matches Windows 11 Calculator Screenshot 2           -->
+      <!-- ==================================================== -->
+      <nav id="navDrawer" class="nav-drawer" aria-label="Calculator Modes">
+        <div class="drawer-header">
+          <button id="drawerToggleCloseBtn" class="drawer-hamburger-btn" title="Collapse Menu" aria-label="Close navigation menu">
+            <span class="hamburger-icon">☰</span>
+          </button>
+        </div>
+
+        <div class="drawer-scrollable">
+          <!-- Section 1: Calculator -->
+          <div class="drawer-group">
+            <div class="drawer-group-title">Calculator</div>
+
+            <button class="drawer-item active" data-mode="standard">
+              <span class="item-indicator"></span>
+              <span class="item-icon">
+                <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
+                  <path d="M2.5 1A1.5 1.5 0 0 0 1 2.5v11A1.5 1.5 0 0 0 2.5 15h11a1.5 1.5 0 0 0 1.5-1.5v-11A1.5 1.5 0 0 0 13.5 1h-11zm0 1h11a.5.5 0 0 1 .5.5V5h-12V2.5a.5.5 0 0 1 .5-.5zM2 6h3v2H2V6zm4 0h3v2H6V6zm4 0h4v2h-4V6zm-8 3h3v2H2V9zm4 0h3v2H6V9zm4 0h4v2h-4V9zm-8 3h3v2H2v-2zm4 0h3v2H6v-2zm4 0h4v2h-4v-2z"/>
+                </svg>
+              </span>
+              <span class="item-label">Standard</span>
+            </button>
+
+            <!-- ARCHITECT SPECIAL: FEET & INCHES -->
+            <button class="drawer-item architect-highlight" data-mode="feet-inches">
+              <span class="item-indicator"></span>
+              <span class="item-icon">📐</span>
+              <span class="item-label">Feet &amp; Inches (Architect)</span>
+              <span class="item-badge">Pro</span>
+            </button>
+
+            <!-- INCH FRACTION AND DECIMAL EQUIVALENTS -->
+            <button class="drawer-item" data-mode="fraction-chart">
+              <span class="item-indicator"></span>
+              <span class="item-icon">
+                <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
+                  <path d="M2 13.5l12-11 .7.7-12 11-.7-.7zM3 3h4v1.5H3V3zm6 8.5h4V13H9v-1.5z"/>
+                </svg>
+              </span>
+              <span class="item-label">Inch Fraction and Decimal Equivalents</span>
+            </button>
+
+            <button class="drawer-item" data-mode="date-calc">
+              <span class="item-indicator"></span>
+              <span class="item-icon">
+                <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
+                  <path d="M3.5 0a.5.5 0 0 1 .5.5V1h8V.5a.5.5 0 0 1 1 0V1h1a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2h1V.5a.5.5 0 0 1 .5-.5zM1 4v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V4H1z"/>
+                </svg>
+              </span>
+              <span class="item-label">Date calculation</span>
+            </button>
+
+            <!-- ARCHITECT SPECIALIZED MODES -->
+            <button class="drawer-item" data-mode="area-takeoff">
+              <span class="item-indicator"></span>
+              <span class="item-icon">🏠</span>
+              <span class="item-label">Area &amp; Materials Takeoff</span>
+            </button>
+
+            <button class="drawer-item" data-mode="volume-concrete">
+              <span class="item-indicator"></span>
+              <span class="item-icon">📦</span>
+              <span class="item-label">Volume &amp; Concrete Orders</span>
+            </button>
+
+            <button class="drawer-item" data-mode="roof-stairs">
+              <span class="item-indicator"></span>
+              <span class="item-icon">🪜</span>
+              <span class="item-label">Roof Pitch &amp; Stairs Layout</span>
+            </button>
+
+            <button class="drawer-item" data-mode="architect-scale">
+              <span class="item-indicator"></span>
+              <span class="item-icon">📏</span>
+              <span class="item-label">Architectural Scale Ruler</span>
+            </button>
+          </div>
+
+          <!-- Section 2: Combined All-In-One Converter -->
+          <div class="drawer-group">
+            <div class="drawer-group-title">Converter</div>
+
+            <button class="drawer-item" data-mode="converter">
+              <span class="item-indicator"></span>
+              <span class="item-icon">
+                <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
+                  <path fill-rule="evenodd" d="M1 11.5a.5.5 0 0 0 .5.5h11.793l-3.147 3.146a.5.5 0 0 0 .708.708l4-4a.5.5 0 0 0 0-.708l-4-4a.5.5 0 0 0-.708.708L13.293 11H1.5a.5.5 0 0 0-.5.5zm14-7a.5.5 0 0 1-.5.5H2.707l3.147 3.146a.5.5 0 1 1-.708.708l-4-4a.5.5 0 0 1 0-.708l4-4a.5.5 0 1 1 .708.708L2.707 4H14.5a.5.5 0 0 1 .5.5z"/>
+                </svg>
+              </span>
+              <span class="item-label">Converter</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Section 3: Bottom Settings -->
+        <div class="drawer-footer">
+          <button class="drawer-item" data-mode="settings">
+            <span class="item-indicator"></span>
+            <span class="item-icon">⚙️</span>
+            <span class="item-label">Settings</span>
+          </button>
+        </div>
+      </nav>
+
+      <!-- Drawer Overlay for Mobile / Narrow viewports -->
+      <div id="drawerBackdrop" class="drawer-backdrop" aria-hidden="true"></div>
+
+      <!-- ==================================================== -->
+      <!-- MAIN CALCULATOR WORKSPACE                           -->
+      <!-- ==================================================== -->
+      <main class="main-stage">
+        
+        <!-- Header row of the active mode -->
+        <div class="stage-header">
+          <div class="stage-header-left">
+            <button id="hamburgerBtn" class="hamburger-btn" title="Open Navigation (Ctrl+M)" aria-label="Open Navigation Menu">
+              <span class="hamburger-icon">☰</span>
+            </button>
+            <h2 id="currentModeTitle" class="current-mode-title">Calculator</h2>
+            <!-- Switcher Button next to Calculator for Standard, Scientific, and Architectural -->
+            <div class="header-calc-switcher" id="headerCalcSwitcher">
+              <button id="headerSciToggleBtn" class="header-mode-toggle" title="Switch between Standard, Scientific, and Architectural (Ctrl+S)" aria-haspopup="true" aria-expanded="false">
+                <span class="toggle-icon">🧮</span>
+                <span class="toggle-text">Standard</span>
+                <span class="toggle-chevron">▾</span>
+              </button>
+              <div class="header-mode-dropdown" id="headerModeDropdown" style="display: none;">
+                <button type="button" class="mode-dropdown-item active" data-calc-mode="standard">
+                  <span class="mode-icon">🧮</span>
+                  <span class="mode-label">Standard</span>
+                  <span class="mode-check">✓</span>
+                </button>
+                <button type="button" class="mode-dropdown-item" data-calc-mode="scientific">
+                  <span class="mode-icon">🔬</span>
+                  <span class="mode-label">Scientific</span>
+                  <span class="mode-check"></span>
+                </button>
+                <button type="button" class="mode-dropdown-item" data-calc-mode="architectural">
+                  <span class="mode-icon">📐</span>
+                  <span class="mode-label">Architectural</span>
+                  <span class="mode-check"></span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="stage-header-right">
+            <!-- Collapsible History & Memory Panel Toggle Button (Icon only) -->
+            <button id="historyToggleBtn" class="history-toggle-pill-btn active" title="Toggle History & Memory Panel (Ctrl+H)" aria-label="Toggle History and Memory panel" aria-expanded="true">
+              <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
+                <path d="M8.515 1.019A7 7 0 0 0 8 1a7 7 0 1 0 7 7h-1.5a5.5 5.5 0 1 1-5.5-5.5c.348 0 .685.032 1.012.093l-.865 1.153a.5.5 0 0 0 .8.6l1.8-2.4a.5.5 0 0 0-.1-.7l-2.4-1.8a.5.5 0 1 0-.6.8l.868.653z"/>
+                <path d="M7.5 4.5v4.25l3 1.75.75-1.23-2.25-1.31V4.5h-1.5z"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- ==================================================== -->
+        <!-- MODE 1: STANDARD CALCULATOR (Matches Screenshot 1)   -->
+        <!-- ==================================================== -->
+        <section id="view-standard" class="calc-view active">
+          <div class="display-container" title="Click to copy result">
+            <div id="stdExpression" class="expression-line" aria-live="polite"></div>
+            <div id="stdDisplay" class="primary-display" role="textbox" aria-readonly="true" tabindex="0" title="Click to copy result">0</div>
+          </div>
+
+          <!-- Memory Row: MC, MR, M+, M-, MS -->
+          <div class="memory-bar" role="toolbar" aria-label="Memory operations">
+            <button id="btnMC" class="mem-btn disabled" title="Clear all memory (MC)">MC</button>
+            <button id="btnMR" class="mem-btn disabled" title="Recall memory (MR)">MR</button>
+            <button id="btnMPlus" class="mem-btn" title="Add to memory (M+)">M+</button>
+            <button id="btnMMinus" class="mem-btn" title="Subtract from memory (M-)">M-</button>
+            <button id="btnMS" class="mem-btn" title="Store in memory (MS)">MS</button>
+          </div>
+
+          <!-- Keypad Workspace Container (Seamless Unified Grid) -->
+          <div class="std-workspace" id="stdWorkspace">
+            <!-- Scientific Functions Panel (5 columns x 6 rows: exactly matches Standard 6 rows) -->
+            <div class="std-sci-alongside-panel" id="stdSciAlongsidePanel" style="display: none;">
+              <div class="std-sci-grid" role="group" aria-label="Scientific functions">
+                <!-- Row 1: Aligns with % CE C ⌫ -->
+                <button type="button" class="kbtn kbtn-fn kbtn-mode-tag" id="stdAngleToggleBtn" title="Toggle Degrees / Radians">DEG</button>
+                <button type="button" class="kbtn kbtn-fn kbtn-mode-tag" id="std2ndToggleBtn" title="2nd Functions">2nd</button>
+                <button type="button" class="kbtn kbtn-fn" data-sci-fn="pi" title="Pi (3.14159...)">π</button>
+                <button type="button" class="kbtn kbtn-fn" data-sci-fn="e" title="Euler's Number (2.71828...)">e</button>
+                <button type="button" class="kbtn kbtn-fn" data-sci-fn="abs" title="Absolute Value (|x|)">|x|</button>
+
+                <!-- Row 2: Aligns with 1/x x² ²√x ÷ -->
+                <button type="button" class="kbtn kbtn-fn" data-sci-fn="sin" id="btnSin">sin</button>
+                <button type="button" class="kbtn kbtn-fn" data-sci-fn="cos" id="btnCos">cos</button>
+                <button type="button" class="kbtn kbtn-fn" data-sci-fn="tan" id="btnTan">tan</button>
+                <button type="button" class="kbtn kbtn-fn" data-sci-fn="square" title="x²">x²</button>
+                <button type="button" class="kbtn kbtn-fn" data-sci-fn="pow" title="xʸ">xʸ</button>
+
+                <!-- Row 3: Aligns with 7 8 9 × -->
+                <button type="button" class="kbtn kbtn-fn" data-sci-fn="sqrt" title="Square Root">²√x</button>
+                <button type="button" class="kbtn kbtn-fn" data-sci-fn="cbrt" title="Cube Root">∛x</button>
+                <button type="button" class="kbtn kbtn-fn" data-sci-fn="parenOpen">(</button>
+                <button type="button" class="kbtn kbtn-fn" data-sci-fn="parenClose">)</button>
+                <button type="button" class="kbtn kbtn-fn" data-sci-fn="fact" title="Factorial (n!)">n!</button>
+
+                <!-- Row 4: Aligns with 4 5 6 − -->
+                <button type="button" class="kbtn kbtn-fn" data-sci-fn="asin" id="btnAsin">sin⁻¹</button>
+                <button type="button" class="kbtn kbtn-fn" data-sci-fn="acos" id="btnAcos">cos⁻¹</button>
+                <button type="button" class="kbtn kbtn-fn" data-sci-fn="atan" id="btnAtan">tan⁻¹</button>
+                <button type="button" class="kbtn kbtn-fn" data-sci-fn="log" title="Logarithm (base 10)">log</button>
+                <button type="button" class="kbtn kbtn-fn" data-sci-fn="ln" title="Natural Logarithm (ln)">ln</button>
+
+                <!-- Row 5: Aligns with 1 2 3 + -->
+                <button type="button" class="kbtn kbtn-fn" data-sci-fn="sinh">sinh</button>
+                <button type="button" class="kbtn kbtn-fn" data-sci-fn="cosh">cosh</button>
+                <button type="button" class="kbtn kbtn-fn" data-sci-fn="tanh">tanh</button>
+                <button type="button" class="kbtn kbtn-fn" data-sci-fn="pow10" title="10 to the power of x">10ˣ</button>
+                <button type="button" class="kbtn kbtn-fn" data-sci-fn="exp" title="Exponential notation">exp</button>
+
+                <!-- Row 6: Aligns with +/- 0 . = -->
+                <button type="button" class="kbtn kbtn-fn" data-sci-fn="mod" title="Modulo (remainder)">mod</button>
+                <button type="button" class="kbtn kbtn-fn" data-sci-fn="powE" title="e to the power of x">eˣ</button>
+                <button type="button" class="kbtn kbtn-fn" data-sci-fn="reciprocal" title="1/x">1/x</button>
+                <button type="button" class="kbtn kbtn-fn" data-sci-fn="rand" title="Random Number">rand</button>
+                <button type="button" class="kbtn kbtn-fn" data-sci-fn="floor" title="Round Down (floor)">floor</button>
+              </div>
+            </div>
+
+            <!-- Standard 4x6 Keypad -->
+            <div class="std-keypad" role="grid" aria-label="Standard Keypad">
+            <!-- Row 1 -->
+            <button type="button" class="kbtn kbtn-fn" data-std-action="percent">%</button>
+            <button type="button" class="kbtn kbtn-fn" data-std-action="ce">CE</button>
+            <button type="button" class="kbtn kbtn-fn" data-std-action="c">C</button>
+            <button type="button" class="kbtn kbtn-fn" data-std-action="backspace" title="Backspace">⌫</button>
+
+            <!-- Row 2 -->
+            <button type="button" class="kbtn kbtn-fn" data-std-action="reciprocal">¹/x</button>
+            <button type="button" class="kbtn kbtn-fn" data-std-action="square">x²</button>
+            <button type="button" class="kbtn kbtn-fn" data-std-action="sqrt">²√x</button>
+            <button type="button" class="kbtn kbtn-op" data-std-action="op" data-op="÷">÷</button>
+
+            <!-- Row 3 -->
+            <button type="button" class="kbtn kbtn-num" data-num="7">7</button>
+            <button type="button" class="kbtn kbtn-num" data-num="8">8</button>
+            <button type="button" class="kbtn kbtn-num" data-num="9">9</button>
+            <button type="button" class="kbtn kbtn-op" data-std-action="op" data-op="×">×</button>
+
+            <!-- Row 4 -->
+            <button type="button" class="kbtn kbtn-num" data-num="4">4</button>
+            <button type="button" class="kbtn kbtn-num" data-num="5">5</button>
+            <button type="button" class="kbtn kbtn-num" data-num="6">6</button>
+            <button type="button" class="kbtn kbtn-op" data-std-action="op" data-op="−">−</button>
+
+            <!-- Row 5 -->
+            <button type="button" class="kbtn kbtn-num" data-num="1">1</button>
+            <button type="button" class="kbtn kbtn-num" data-num="2">2</button>
+            <button type="button" class="kbtn kbtn-num" data-num="3">3</button>
+            <button type="button" class="kbtn kbtn-op" data-std-action="op" data-op="+">+</button>
+
+            <!-- Row 6 -->
+            <button type="button" class="kbtn kbtn-fn" data-std-action="negate">+/-</button>
+            <button type="button" class="kbtn kbtn-num" data-num="0">0</button>
+            <button type="button" class="kbtn kbtn-fn" data-std-action="decimal">.</button>
+            <button type="button" class="kbtn kbtn-equals" data-std-action="equals">=</button>
+          </div>
+          </div>
+        </section>
+
+        <!-- ==================================================== -->
+        <!-- MODE 2: FEET & INCHES (ARCHITECT SPECIAL)            -->
+        <!-- Daily Architect Tool: Fractional, Dual Units, Scales -->
+        <!-- ==================================================== -->
+        <section id="view-feet-inches" class="calc-view">
+          <!-- Architect Display Area -->
+          <div class="display-container architect-display-container">
+            <div id="archExpression" class="expression-line">0′ 0″</div>
+            <div class="arch-main-result-row">
+              <div id="archDisplay" class="primary-display arch-primary">0′ 0″</div>
+              <span id="archExactBadge" class="accuracy-badge exact">EXACT</span>
+            </div>
+
+            <!-- Simultaneous Architect Conversion Strip (Line 1: Imperial, Line 2: Metric) -->
+            <div class="arch-multi-units-strip">
+              <!-- Line 1: Imperial Units -->
+              <div class="units-row imperial-row" title="Imperial Conversions">
+                <div class="unit-chip" title="Click to copy Decimal Feet">
+                  <span id="archDecFt" class="chip-num">0.00′</span>
+                  <span class="chip-unit-grey">FEET(DECIMAL)</span>
+                </div>
+                <div class="unit-chip" title="Click to copy Fractional Inches">
+                  <span id="archTotalIn" class="chip-num">0″</span>
+                  <span class="chip-unit-grey">INCHES</span>
+                </div>
+                <div class="unit-chip" title="Click to copy Decimal Inches">
+                  <span id="archDecIn" class="chip-num">0.00″</span>
+                  <span class="chip-unit-grey">INCHES(DECIMAL)</span>
+                </div>
+              </div>
+
+              <!-- Line 2: Metric Units -->
+              <div class="units-row metric-row" title="Metric Conversions">
+                <div class="unit-chip" title="Click to copy Millimeters">
+                  <span id="archMm" class="chip-num">0.0 mm</span>
+                  <span class="chip-unit-grey">MILLIMETERS</span>
+                </div>
+                <div class="unit-chip" title="Click to copy Centimeters">
+                  <span id="archCm" class="chip-num">0.00 cm</span>
+                  <span class="chip-unit-grey">CENTIMETERS</span>
+                </div>
+                <div class="unit-chip" title="Click to copy Meters">
+                  <span id="archM" class="chip-num">0.000 m</span>
+                  <span class="chip-unit-grey">METERS</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Drawing Scale Preview Bar for Architects -->
+            <div class="arch-scale-strip">
+              <div class="scale-selector-wrap">
+                <label for="archScaleSelect" class="scale-label">Drawing Scale:</label>
+                <select id="archScaleSelect" class="arch-mini-select">
+                  <option value="1">Full Scale (1 : 1)</option>
+                  <option value="48" selected>1/4″ = 1′-0″ (1 : 48)</option>
+                  <option value="96">1/8″ = 1′-0″ (1 : 96)</option>
+                  <option value="64">3/16″ = 1′-0″ (1 : 64)</option>
+                  <option value="32">3/8″ = 1′-0″ (1 : 32)</option>
+                  <option value="24">1/2″ = 1′-0″ (1 : 24)</option>
+                  <option value="16">3/4″ = 1′-0″ (1 : 16)</option>
+                  <option value="12">1″ = 1′-0″ (1 : 12)</option>
+                  <option value="8">1-1/2″ = 1′-0″ (1 : 8)</option>
+                  <option value="4">3″ = 1′-0″ (1 : 4)</option>
+                  <option value="50">1 : 50 Metric</option>
+                  <option value="100">1 : 100 Metric</option>
+                  <option value="200">1 : 200 Metric</option>
+                </select>
+              </div>
+              <div class="scale-result-wrap">
+                <span class="scale-paper-label">Plan Paper Dim:</span>
+                <span id="archPaperDim" class="scale-paper-val">0″</span>
+              </div>
+              <button id="toggleTapeBtn" class="btn-pill-subtle" title="Show/Hide Steel Tape Measure">
+                📏 Tape View
+              </button>
+            </div>
+
+            <!-- Expandable Interactive Steel Tape Measure Visualizer -->
+            <div id="archTapeWidget" class="tape-widget-collapsed" style="display: none;">
+              <div class="tape-canvas-wrap">
+                <canvas id="archTapeCanvas" width="800" height="96"></canvas>
+              </div>
+              <div class="tape-legend">
+                <span class="leg-item"><span class="dot stud"></span> 16″ Framing Stud</span>
+                <span class="leg-item"><span class="dot foot"></span> 12″ Foot Mark</span>
+                <span class="leg-item"><span class="dot target"></span> Target Dimension</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick Fractions Strip -->
+          <div class="arch-quick-fractions" role="group" aria-label="Quick fraction buttons">
+            <button type="button" class="qf-btn" data-arch-frac="0.0625">1/16</button>
+            <button type="button" class="qf-btn" data-arch-frac="0.125">1/8</button>
+            <button type="button" class="qf-btn" data-arch-frac="0.1875">3/16</button>
+            <button type="button" class="qf-btn" data-arch-frac="0.25">1/4</button>
+            <button type="button" class="qf-btn" data-arch-frac="0.375">3/8</button>
+            <button type="button" class="qf-btn" data-arch-frac="0.5">1/2</button>
+            <button type="button" class="qf-btn" data-arch-frac="0.625">5/8</button>
+            <button type="button" class="qf-btn" data-arch-frac="0.75">3/4</button>
+            <button type="button" class="qf-btn" data-arch-frac="0.875">7/8</button>
+          </div>
+
+          <!-- Architect Keypad (5 columns layout for speed) -->
+          <div class="arch-keypad" role="grid" aria-label="Architect Keypad">
+            <!-- Row 1: Special Units & Clear -->
+            <button type="button" class="kbtn kbtn-unit" data-arch-key="FEET" title="Feet (′)">FEET (′)</button>
+            <button type="button" class="kbtn kbtn-unit" data-arch-key="INCH" title="Inches (″)">INCH (″)</button>
+            <button type="button" class="kbtn kbtn-unit" data-arch-key="FRAC" title="Fraction slash (/)">/</button>
+            <button type="button" class="kbtn kbtn-fn" data-arch-key="CE">CE</button>
+            <button type="button" class="kbtn kbtn-fn" data-arch-key="C">C</button>
+
+            <!-- Row 2: Architect Geometry & Ops -->
+            <button type="button" class="kbtn kbtn-tool" data-arch-key="CONV" title="Cycle Units">CONV</button>
+            <button type="button" class="kbtn kbtn-num" data-arch-key="7">7</button>
+            <button type="button" class="kbtn kbtn-num" data-arch-key="8">8</button>
+            <button type="button" class="kbtn kbtn-num" data-arch-key="9">9</button>
+            <button type="button" class="kbtn kbtn-op" data-arch-key="÷">÷</button>
+
+            <!-- Row 3: Pitch / 4 5 6 * -->
+            <button type="button" class="kbtn kbtn-tool" data-arch-key="PITCH" title="Roof Pitch (e.g. 6/12)">PITCH</button>
+            <button type="button" class="kbtn kbtn-num" data-arch-key="4">4</button>
+            <button type="button" class="kbtn kbtn-num" data-arch-key="5">5</button>
+            <button type="button" class="kbtn kbtn-num" data-arch-key="6">6</button>
+            <button type="button" class="kbtn kbtn-op" data-arch-key="×">×</button>
+
+            <!-- Row 4: Diagonal / 1 2 3 - -->
+            <button type="button" class="kbtn kbtn-tool" data-arch-key="DIAG" title="Diagonal / Hypotenuse">DIAG</button>
+            <button type="button" class="kbtn kbtn-num" data-arch-key="1">1</button>
+            <button type="button" class="kbtn kbtn-num" data-arch-key="2">2</button>
+            <button type="button" class="kbtn kbtn-num" data-arch-key="3">3</button>
+            <button type="button" class="kbtn kbtn-op" data-arch-key="−">−</button>
+
+            <!-- Row 5: Area / 0 . ⌫ + -->
+            <button type="button" class="kbtn kbtn-tool" data-arch-key="AREA" title="Multiply current dimensions into Sq Ft">AREA</button>
+            <button type="button" class="kbtn kbtn-num" data-arch-key="0">0</button>
+            <button type="button" class="kbtn kbtn-num" data-arch-key=".">.</button>
+            <button type="button" class="kbtn kbtn-fn" data-arch-key="⌫" title="Backspace">⌫</button>
+            <button type="button" class="kbtn kbtn-op" data-arch-key="+">+</button>
+
+            <!-- Row 6: Equals spanning bottom -->
+            <button type="button" class="kbtn kbtn-tool" data-arch-key="TAPE" title="Send to History Paper Tape">TAPE</button>
+            <button type="button" class="kbtn kbtn-num" data-arch-key="00">00</button>
+            <button type="button" class="kbtn kbtn-tool" data-arch-key="SQ" title="Square (x²)">x²</button>
+            <button type="button" class="kbtn kbtn-equals arch-equals" data-arch-key="=">=</button>
+          </div>
+        </section>
+
+        <!-- ==================================================== -->
+        <!-- MODE: INCH FRACTION & DECIMAL EQUIVALENTS CHART      -->
+        <!-- Complete 64ths Chart - Fits 100% Without Scrollbars  -->
+        <!-- ==================================================== -->
+        <section id="view-fraction-chart" class="calc-view">
+          <div class="fraction-fit-container">
+            
+            <!-- Top Search and Highlight Field -->
+            <div class="fluent-card frac-search-card">
+              <div class="frac-search-row">
+                <div class="frac-input-group">
+                  <span class="frac-search-icon">🔍</span>
+                  <input type="text" id="fractionSearchInput" class="fluent-input frac-search-input" placeholder="Enter fraction or decimal (e.g. 7/8, 3/8, .875)..." autocomplete="off" spellcheck="false" aria-label="Enter fraction to highlight in chart">
+                  <button type="button" id="fractionSearchClearBtn" class="frac-clear-btn" title="Clear input" aria-label="Clear search">✕</button>
+                </div>
+
+                <!-- Quick Denominator Filter / Highlight Pills -->
+                <div class="frac-filter-pills" role="toolbar" aria-label="Filter denominator">
+                  <span class="filter-caption">Highlight:</span>
+                  <button type="button" class="frac-pill active" data-filter="all">All (64ths)</button>
+                  <button type="button" class="frac-pill" data-filter="2">1/2s</button>
+                  <button type="button" class="frac-pill" data-filter="4">1/4s</button>
+                  <button type="button" class="frac-pill" data-filter="8">1/8s</button>
+                  <button type="button" class="frac-pill" data-filter="16">1/16s</button>
+                  <button type="button" class="frac-pill" data-filter="32">1/32s</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 4-Column Fraction and Decimal Chart (Fits in Window, No Scrollbars) -->
+            <div class="fluent-card frac-chart-card">
+              <div class="frac-chart-columns-container" id="fractionChartContainer">
+                <!-- Dynamically populated by FractionChart.render() -->
+              </div>
+            </div>
+
+          </div>
+        </section>
+
+        <!-- ==================================================== -->
+        <!-- MODE 3: SCIENTIFIC CALCULATOR                        -->
+        <!-- ==================================================== -->
+        <section id="view-scientific" class="calc-view">
+          <div class="display-container">
+            <div id="sciExpression" class="expression-line"></div>
+            <div id="sciDisplay" class="primary-display">0</div>
+          </div>
+          <div class="sci-mode-bar">
+            <button id="sciAngleModeBtn" class="pill-toggle">DEG</button>
+            <button id="sciHypModeBtn" class="pill-toggle">HYP</button>
+            <button id="sciFEPBtn" class="pill-toggle">F-E</button>
+          </div>
+          <div class="sci-keypad">
+            <button class="kbtn kbtn-fn" data-sci-fn="pi">π</button>
+            <button class="kbtn kbtn-fn" data-sci-fn="e">e</button>
+            <button class="kbtn kbtn-fn" data-sci-fn="c">C</button>
+            <button class="kbtn kbtn-fn" data-sci-fn="backspace">⌫</button>
+            <button class="kbtn kbtn-fn" data-sci-fn="square">x²</button>
+            <button class="kbtn kbtn-fn" data-sci-fn="reciprocal">1/x</button>
+            <button class="kbtn kbtn-fn" data-sci-fn="abs">|x|</button>
+            <button class="kbtn kbtn-fn" data-sci-fn="exp">exp</button>
+            <button class="kbtn kbtn-fn" data-sci-fn="mod">mod</button>
+            <button class="kbtn kbtn-op" data-sci-op="÷">÷</button>
+            <button class="kbtn kbtn-fn" data-sci-fn="sqrt">²√x</button>
+            <button class="kbtn kbtn-fn" data-sci-fn="pow">xʸ</button>
+            <button class="kbtn kbtn-num" data-sci-num="7">7</button>
+            <button class="kbtn kbtn-num" data-sci-num="8">8</button>
+            <button class="kbtn kbtn-num" data-sci-num="9">9</button>
+            <button class="kbtn kbtn-op" data-sci-op="×">×</button>
+            <button class="kbtn kbtn-fn" data-sci-fn="sin">sin</button>
+            <button class="kbtn kbtn-fn" data-sci-fn="cos">cos</button>
+            <button class="kbtn kbtn-num" data-sci-num="4">4</button>
+            <button class="kbtn kbtn-num" data-sci-num="5">5</button>
+            <button class="kbtn kbtn-num" data-sci-num="6">6</button>
+            <button class="kbtn kbtn-op" data-sci-op="−">−</button>
+            <button class="kbtn kbtn-fn" data-sci-fn="tan">tan</button>
+            <button class="kbtn kbtn-fn" data-sci-fn="log">log</button>
+            <button class="kbtn kbtn-num" data-sci-num="1">1</button>
+            <button class="kbtn kbtn-num" data-sci-num="2">2</button>
+            <button class="kbtn kbtn-num" data-sci-num="3">3</button>
+            <button class="kbtn kbtn-op" data-sci-op="+">+</button>
+            <button class="kbtn kbtn-fn" data-sci-fn="ln">ln</button>
+            <button class="kbtn kbtn-fn" data-sci-fn="negate">+/-</button>
+            <button class="kbtn kbtn-num" data-sci-num="0">0</button>
+            <button class="kbtn kbtn-fn" data-sci-fn="decimal">.</button>
+            <button class="kbtn kbtn-equals" data-sci-action="equals">=</button>
+          </div>
+        </section>
+
+        <!-- ==================================================== -->
+        <!-- MODE 4: DATE CALCULATION                             -->
+        <!-- ==================================================== -->
+        <section id="view-date-calc" class="calc-view">
+          <div class="view-panel-scroll">
+            <div class="fluent-card">
+              <h3 class="fluent-card-title">Calculate Difference Between Dates</h3>
+              <div class="fluent-form-row">
+                <label for="dateFromInput" class="fluent-label">From:</label>
+                <input type="date" id="dateFromInput" class="fluent-date-input">
+              </div>
+              <div class="fluent-form-row">
+                <label for="dateToInput" class="fluent-label">To:</label>
+                <input type="date" id="dateToInput" class="fluent-date-input">
+              </div>
+              <div class="date-result-box">
+                <div class="result-headline" id="dateDiffPrimary">0 days</div>
+                <div class="result-subline" id="dateDiffSub">Same day</div>
+              </div>
+            </div>
+
+            <div class="fluent-card">
+              <h3 class="fluent-card-title">Add or Subtract Project Days</h3>
+              <div class="fluent-form-row">
+                <label for="dateBaseInput" class="fluent-label">Start Date:</label>
+                <input type="date" id="dateBaseInput" class="fluent-date-input">
+              </div>
+              <div class="fluent-form-row">
+                <label class="fluent-label">Operation:</label>
+                <select id="dateAddSubOp" class="fluent-select">
+                  <option value="add">Add (+)</option>
+                  <option value="sub">Subtract (−)</option>
+                </select>
+              </div>
+              <div class="fluent-form-row-multi">
+                <div class="f-col">
+                  <label for="dateYearsInput" class="fluent-label">Years</label>
+                  <input type="number" id="dateYearsInput" class="fluent-num-input" value="0" min="0">
+                </div>
+                <div class="f-col">
+                  <label for="dateMonthsInput" class="fluent-label">Months</label>
+                  <input type="number" id="dateMonthsInput" class="fluent-num-input" value="0" min="0">
+                </div>
+                <div class="f-col">
+                  <label for="dateDaysInput" class="fluent-label">Days</label>
+                  <input type="number" id="dateDaysInput" class="fluent-num-input" value="30" min="0">
+                </div>
+              </div>
+              <div class="date-result-box">
+                <div class="result-headline" id="dateTargetResult">-</div>
+                <div class="result-subline">Scheduled Milestone Date</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================================================== -->
+        <!-- MODE 5: AREA & TAKEOFF FOR ARCHITECTS                -->
+        <!-- ==================================================== -->
+        <section id="view-area-takeoff" class="calc-view">
+          <div class="view-panel-scroll">
+            <div class="fluent-card">
+              <div class="card-top-bar">
+                <h3 class="fluent-card-title">Room & Surface Area</h3>
+                <div class="shape-pill-group">
+                  <button type="button" class="shape-btn active" data-shape="rect">▭ Rect</button>
+                  <button type="button" class="shape-btn" data-shape="tri">△ Triangle</button>
+                  <button type="button" class="shape-btn" data-shape="circle">○ Circle</button>
+                </div>
+              </div>
+
+              <div class="dim-inputs-grid">
+                <div class="dim-field-group" id="areaDimA">
+                  <label class="fluent-label" id="areaDimALabel">Length / Base:</label>
+                  <div class="ft-in-inputs">
+                    <input type="number" id="areaL_ft" class="fluent-num-input" placeholder="0" min="0"><span class="unit-text">ft</span>
+                    <input type="number" id="areaL_in" class="fluent-num-input" placeholder="0" min="0" max="11"><span class="unit-text">in</span>
+                    <select id="areaL_frac" class="fluent-select frac-select">
+                      <option value="0">0″</option>
+                      <option value="0.125">1/8″</option>
+                      <option value="0.25">1/4″</option>
+                      <option value="0.375">3/8″</option>
+                      <option value="0.5">1/2″</option>
+                      <option value="0.625">5/8″</option>
+                      <option value="0.75">3/4″</option>
+                      <option value="0.875">7/8″</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="dim-field-group" id="areaDimB">
+                  <label class="fluent-label" id="areaDimBLabel">Width / Height:</label>
+                  <div class="ft-in-inputs">
+                    <input type="number" id="areaW_ft" class="fluent-num-input" placeholder="0" min="0"><span class="unit-text">ft</span>
+                    <input type="number" id="areaW_in" class="fluent-num-input" placeholder="0" min="0" max="11"><span class="unit-text">in</span>
+                    <select id="areaW_frac" class="fluent-select frac-select">
+                      <option value="0">0″</option>
+                      <option value="0.125">1/8″</option>
+                      <option value="0.25">1/4″</option>
+                      <option value="0.375">3/8″</option>
+                      <option value="0.5">1/2″</option>
+                      <option value="0.625">5/8″</option>
+                      <option value="0.75">3/4″</option>
+                      <option value="0.875">7/8″</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="dim-field-group">
+                  <label for="areaWasteFactor" class="fluent-label">Cutting Scrap Waste:</label>
+                  <select id="areaWasteFactor" class="fluent-select">
+                    <option value="0">0% (Exact)</option>
+                    <option value="5">5% (Simple)</option>
+                    <option value="10" selected>10% (Standard Takeoff)</option>
+                    <option value="15">15% (Diagonal / Tile)</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Area Result Hero Box -->
+              <div class="takeoff-result-box">
+                <div class="hero-sqft" id="areaHeroSqFt">0.00 sq ft</div>
+                <div class="hero-subunits" id="areaHeroSubunits">0.00 sq yd · 0.00 m² · Perimeter: 0′ 0″</div>
+              </div>
+
+              <!-- Materials Estimation Cards -->
+              <div class="takeoff-cards-grid">
+                <div class="takeoff-chip">
+                  <span class="tc-icon">🪵</span>
+                  <div class="tc-info">
+                    <div class="tc-title">4′×8′ Sheet Goods</div>
+                    <div class="tc-val" id="sheetCount">0 Sheets</div>
+                    <div class="tc-sub">Drywall / Plywood / OSB (32 sq ft/ea)</div>
+                  </div>
+                </div>
+                <div class="takeoff-chip">
+                  <span class="tc-icon">🧱</span>
+                  <div class="tc-info">
+                    <div class="tc-title">Flooring / Tile Boxes</div>
+                    <div class="tc-val" id="flooringBoxCount">0 Boxes</div>
+                    <div class="tc-sub">At 20 sq ft per box</div>
+                  </div>
+                </div>
+                <div class="takeoff-chip">
+                  <span class="tc-icon">🎨</span>
+                  <div class="tc-info">
+                    <div class="tc-title">Wall / Ceiling Paint</div>
+                    <div class="tc-val" id="paintGalCount">0 Gallons</div>
+                    <div class="tc-sub">Estimated 350 sq ft/gal</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================================================== -->
+        <!-- MODE 6: VOLUME & CONCRETE                            -->
+        <!-- ==================================================== -->
+        <section id="view-volume-concrete" class="calc-view">
+          <div class="view-panel-scroll">
+            <div class="fluent-card">
+              <div class="card-top-bar">
+                <h3 class="fluent-card-title">Cubic Volume & Ready-Mix</h3>
+                <div class="shape-pill-group">
+                  <button type="button" class="vshape-btn active" data-vshape="slab">▭ Slab / Trench</button>
+                  <button type="button" class="vshape-btn" data-vshape="column">🛢️ Sonotube Pier</button>
+                </div>
+              </div>
+
+              <div class="dim-inputs-grid">
+                <div class="dim-field-group" id="volDimL">
+                  <label class="fluent-label" id="volDimLLabel">Length:</label>
+                  <div class="ft-in-inputs">
+                    <input type="number" id="volL_ft" class="fluent-num-input" placeholder="0" min="0"><span class="unit-text">ft</span>
+                    <input type="number" id="volL_in" class="fluent-num-input" placeholder="0" min="0" max="11"><span class="unit-text">in</span>
+                  </div>
+                </div>
+
+                <div class="dim-field-group" id="volDimW">
+                  <label class="fluent-label" id="volDimWLabel">Width (or Diameter):</label>
+                  <div class="ft-in-inputs">
+                    <input type="number" id="volW_ft" class="fluent-num-input" placeholder="0" min="0"><span class="unit-text">ft</span>
+                    <input type="number" id="volW_in" class="fluent-num-input" placeholder="0" min="0" max="11"><span class="unit-text">in</span>
+                  </div>
+                </div>
+
+                <div class="dim-field-group">
+                  <label class="fluent-label">Thickness / Depth:</label>
+                  <div class="ft-in-inputs">
+                    <input type="number" id="volD_in" class="fluent-num-input" value="4" min="0"><span class="unit-text">in</span>
+                    <select id="volPresetDepth" class="fluent-select">
+                      <option value="4" selected>4″ Slab</option>
+                      <option value="5">5″ Driveway</option>
+                      <option value="6">6″ Heavy Pad</option>
+                      <option value="8">8″ Wall</option>
+                      <option value="12">12″ Footing</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="dim-field-group">
+                  <label for="volMargin" class="fluent-label">Over-Excavation Margin:</label>
+                  <select id="volMargin" class="fluent-select">
+                    <option value="0">0% (Exact)</option>
+                    <option value="5">5% (Tight Forms)</option>
+                    <option value="10" selected>10% (Standard Margin)</option>
+                    <option value="15">15% (Rough Trench)</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Volume Result Hero Box -->
+              <div class="takeoff-result-box">
+                <div class="hero-sqft" id="volHeroCuYd">0.00 cu yd</div>
+                <div class="hero-subunits" id="volHeroSubunits">0.00 cu ft · 0.00 m³</div>
+              </div>
+
+              <!-- Pre-mix Bags Estimator -->
+              <div class="takeoff-cards-grid">
+                <div class="takeoff-chip">
+                  <span class="tc-icon">🪨</span>
+                  <div class="tc-info">
+                    <div class="tc-title">80 lb Pre-Mix Bags</div>
+                    <div class="tc-val" id="bags80Count">0 Bags</div>
+                    <div class="tc-sub">Yields 0.60 cu ft per bag</div>
+                  </div>
+                </div>
+                <div class="takeoff-chip">
+                  <span class="tc-icon">🪨</span>
+                  <div class="tc-info">
+                    <div class="tc-title">60 lb Pre-Mix Bags</div>
+                    <div class="tc-val" id="bags60Count">0 Bags</div>
+                    <div class="tc-sub">Yields 0.45 cu ft per bag</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================================================== -->
+        <!-- MODE 7: ROOF PITCH & STAIRS                          -->
+        <!-- ==================================================== -->
+        <section id="view-roof-stairs" class="calc-view">
+          <div class="view-panel-scroll">
+            <div class="fluent-card">
+              <h3 class="fluent-card-title">Roof Rafter & Pitch Calculator</h3>
+              <div class="dim-inputs-grid">
+                <div class="dim-field-group">
+                  <label class="fluent-label">Horizontal Run (Wall to Ridge):</label>
+                  <div class="ft-in-inputs">
+                    <input type="number" id="rafterRun_ft" class="fluent-num-input" value="12"><span class="unit-text">ft</span>
+                    <input type="number" id="rafterRun_in" class="fluent-num-input" value="0"><span class="unit-text">in</span>
+                  </div>
+                </div>
+                <div class="dim-field-group">
+                  <label for="rafterPitch" class="fluent-label">Roof Pitch (Rise in 12):</label>
+                  <div class="ft-in-inputs">
+                    <select id="rafterPitch" class="fluent-select">
+                      <option value="3">3/12 (14.0°)</option>
+                      <option value="4">4/12 (18.4°)</option>
+                      <option value="5">5/12 (22.6°)</option>
+                      <option value="6" selected>6/12 (26.6°)</option>
+                      <option value="7">7/12 (30.3°)</option>
+                      <option value="8">8/12 (33.7°)</option>
+                      <option value="9">9/12 (36.9°)</option>
+                      <option value="10">10/12 (39.8°)</option>
+                      <option value="12">12/12 (45.0°)</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <div class="takeoff-result-box">
+                <div class="hero-sqft" id="rafterLenResult">13′ 4 7/8″</div>
+                <div class="hero-subunits" id="rafterSubResult">Total Rise: 6′ 0″ · Plumb Cut: 26.6°</div>
+              </div>
+            </div>
+
+            <div class="fluent-card">
+              <h3 class="fluent-card-title">Architectural Stair Layout (7-11 Code Rule)</h3>
+              <div class="dim-inputs-grid">
+                <div class="dim-field-group">
+                  <label class="fluent-label">Total Floor-to-Floor Rise:</label>
+                  <div class="ft-in-inputs">
+                    <input type="number" id="stairRise_ft" class="fluent-num-input" value="9"><span class="unit-text">ft</span>
+                    <input type="number" id="stairRise_in" class="fluent-num-input" value="2"><span class="unit-text">in</span>
+                  </div>
+                </div>
+                <div class="dim-field-group">
+                  <label for="stairTargetTread" class="fluent-label">Target Tread Depth:</label>
+                  <div class="ft-in-inputs">
+                    <input type="number" id="stairTargetTread" class="fluent-num-input" value="10.5"><span class="unit-text">in</span>
+                  </div>
+                </div>
+              </div>
+              <div class="takeoff-result-box">
+                <div class="hero-sqft" id="stairHeroResult">14 Risers @ 7 7/8″</div>
+                <div class="hero-subunits" id="stairSubResult">13 Treads @ 10 1/2″ · Total Run: 11′ 4 1/2″</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================================================== -->
+        <!-- MODE 8: ARCHITECTURAL SCALE RULER TOOL               -->
+        <!-- ==================================================== -->
+        <section id="view-architect-scale" class="calc-view">
+          <div class="view-panel-scroll">
+            <div class="fluent-card">
+              <h3 class="fluent-card-title">Architectural Drawing Scale Converter</h3>
+              <p class="fluent-card-subtitle">Convert plan drawing measurements to real-world construction dimensions and vice-versa</p>
+              
+              <div class="dim-field-group" style="margin-bottom: 16px;">
+                <label for="scaleSelectTool" class="fluent-label">Architectural Drawing Scale:</label>
+                <select id="scaleSelectTool" class="fluent-select">
+                  <option value="48" selected>1/4″ = 1′-0″ (1:48 residential standard)</option>
+                  <option value="96">1/8″ = 1′-0″ (1:96 commercial layout)</option>
+                  <option value="64">3/16″ = 1′-0″ (1:64 elevations)</option>
+                  <option value="32">3/8″ = 1′-0″ (1:32 floor details)</option>
+                  <option value="24">1/2″ = 1′-0″ (1:24 kitchen / bath)</option>
+                  <option value="16">3/4″ = 1′-0″ (1:16 millwork)</option>
+                  <option value="12">1″ = 1′-0″ (1:12 section detail)</option>
+                  <option value="8">1-1/2″ = 1′-0″ (1:8 wall section)</option>
+                  <option value="4">3″ = 1′-0″ (1:4 connection detail)</option>
+                  <option value="50">1:50 Metric Architectural</option>
+                  <option value="100">1:100 Metric Architectural</option>
+                </select>
+              </div>
+
+              <!-- Direction A: Paper to Real World -->
+              <div class="scale-section-block">
+                <h4 class="scale-block-heading">1. From Drawing Paper to Real World</h4>
+                <div class="ft-in-inputs">
+                  <input type="number" id="scalePaperInches" class="fluent-num-input" value="3.5" step="0.0625">
+                  <span class="unit-text">inches on blueprint</span>
+                </div>
+                <div class="scale-calc-result" id="scaleToRealResult">
+                  Real World: <strong>14′ 0″</strong> (168.0″ / 4,267 mm)
+                </div>
+              </div>
+
+              <!-- Direction B: Real World to Paper -->
+              <div class="scale-section-block">
+                <h4 class="scale-block-heading">2. From Real World to Blueprint Paper</h4>
+                <div class="ft-in-inputs">
+                  <input type="number" id="scaleRealFt" class="fluent-num-input" value="20" min="0"><span class="unit-text">ft</span>
+                  <input type="number" id="scaleRealIn" class="fluent-num-input" value="6" min="0"><span class="unit-text">in</span>
+                </div>
+                <div class="scale-calc-result" id="scaleToPaperResult">
+                  Drawing Size: <strong>5 1/8″</strong> (5.125 inches on paper)
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================================================== -->
+        <!-- MODE 9: ALL-IN-ONE UNIT CONVERTER                   -->
+        <!-- ==================================================== -->
+        <section id="view-converter" class="calc-view">
+          <div class="view-panel-scroll">
+            <div class="fluent-card">
+
+              <!-- Category quick selector pills (Always stretched in one single line) -->
+              <div class="conv-category-pills" role="tablist">
+                <button type="button" class="conv-pill active" data-cat="length">
+                  <span class="conv-pill-icon">📏</span>
+                  <span class="conv-pill-text">Length</span>
+                </button>
+                <button type="button" class="conv-pill" data-cat="area">
+                  <span class="conv-pill-icon">📐</span>
+                  <span class="conv-pill-text">Area</span>
+                </button>
+                <button type="button" class="conv-pill" data-cat="volume">
+                  <span class="conv-pill-icon">🧊</span>
+                  <span class="conv-pill-text">Volume</span>
+                </button>
+                <button type="button" class="conv-pill" data-cat="weight">
+                  <span class="conv-pill-icon">⚖️</span>
+                  <span class="conv-pill-text">Weight</span>
+                </button>
+                <button type="button" class="conv-pill" data-cat="temperature">
+                  <span class="conv-pill-icon">🌡️</span>
+                  <span class="conv-pill-text">Temp</span>
+                </button>
+                <button type="button" class="conv-pill" data-cat="angle">
+                  <span class="conv-pill-icon">📈</span>
+                  <span class="conv-pill-text">Angle/Slope</span>
+                </button>
+              </div>
+              
+              <div class="conv-widget-grid">
+                <!-- Source Unit -->
+                <div class="conv-side">
+                  <label for="convInputFrom" class="conv-side-label" id="convFromUnitLabel">From:</label>
+                  <div class="conv-input-row">
+                    <input type="number" id="convInputFrom" class="conv-big-input" value="1" step="any">
+                  </div>
+                  <select id="convSelectFrom" class="fluent-select conv-select">
+                    <!-- Populated dynamically based on category -->
+                  </select>
+                </div>
+
+                <!-- Swap Button -->
+                <div class="conv-mid-action">
+                  <button type="button" id="convSwapBtn" class="conv-swap-btn" title="Swap Units" aria-label="Swap units">
+                    ⇄
+                  </button>
+                </div>
+
+                <!-- Target Unit -->
+                <div class="conv-side">
+                  <label for="convInputTo" class="conv-side-label" id="convToUnitLabel">To:</label>
+                  <div class="conv-input-row">
+                    <input type="number" id="convInputTo" class="conv-big-input" value="12" step="any">
+                  </div>
+                  <select id="convSelectTo" class="fluent-select conv-select">
+                    <!-- Populated dynamically based on category -->
+                  </select>
+                </div>
+              </div>
+
+              <!-- Quick Reference Table -->
+              <div class="conv-quick-table-wrap">
+                <h4 class="conv-table-heading">Quick Conversions Table</h4>
+                <div class="conv-quick-table" id="convQuickTable">
+                  <!-- Auto populated -->
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================================================== -->
+        <!-- MODE 10: SETTINGS                                    -->
+        <!-- ==================================================== -->
+        <section id="view-settings" class="calc-view">
+          <div class="view-panel-scroll">
+            <div class="fluent-card">
+              <h3 class="fluent-card-title">Appearance</h3>
+              <div class="settings-row">
+                <label for="settingTheme" class="fluent-label">App Theme:</label>
+                <select id="settingTheme" class="fluent-select">
+                  <option value="light" selected>Light (Windows 11 Fluent)</option>
+                  <option value="dark">Dark (Windows 11 Dark Mode)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="fluent-card">
+              <h3 class="fluent-card-title">Architectural Fractional Precision</h3>
+              <div class="settings-row">
+                <label for="settingPrecision" class="fluent-label">Round Dimensions To:</label>
+                <select id="settingPrecision" class="fluent-select">
+                  <option value="1">1″</option>
+                  <option value="2">1/2″</option>
+                  <option value="4">1/4″</option>
+                  <option value="8">1/8″</option>
+                  <option value="16" selected>1/16″</option>
+                  <option value="32">1/32″</option>
+                  <option value="64">1/64″</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="fluent-card">
+              <h3 class="fluent-card-title">Tactile Audio &amp; Feedback</h3>
+              <div class="settings-row">
+                <label for="settingSound" class="fluent-label">Keypad Sound Effects:</label>
+                <select id="settingSound" class="fluent-select">
+                  <option value="on" selected>Enabled (Click Sound)</option>
+                  <option value="off">Muted</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="fluent-card">
+              <h3 class="fluent-card-title">About Calculator - Architect Edition</h3>
+              <p class="fluent-card-subtitle">Designed for architects, engineers, builders, and designers needing rapid dimensional math and standard calculations in one unified Windows 11 application.</p>
+              <div class="settings-actions">
+                <button id="clearAllDataBtn" class="btn-danger-fluent">Clear All History &amp; Memory</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+
+      <!-- ==================================================== -->
+      <!-- RIGHT DOCKED PANEL: HISTORY & MEMORY                 -->
+      <!-- Matches Windows 11 Calculator Screenshot 1 & 2       -->
+      <!-- ==================================================== -->
+      <aside id="historyPanel" class="history-memory-panel" aria-label="Calculation History and Memory">
+        <div class="hm-header">
+          <div class="hm-tabs" role="tablist">
+            <button id="tabHistoryBtn" class="hm-tab active" role="tab" aria-selected="true" aria-controls="panelHistory">
+              History
+              <span class="tab-indicator"></span>
+            </button>
+            <button id="tabMemoryBtn" class="hm-tab" role="tab" aria-selected="false" aria-controls="panelMemory">
+              Memory
+              <span class="tab-indicator"></span>
+            </button>
+          </div>
+        </div>
+
+        <!-- History Tab Content -->
+        <div id="panelHistory" class="hm-content active" role="tabpanel">
+          <div id="historyList" class="history-list">
+            <!-- Empty state matching Screenshot 1 -->
+            <div class="hm-empty-state" id="historyEmptyState">
+              <p>There’s no history yet.</p>
+            </div>
+          </div>
+
+          <!-- History Footer Bar -->
+          <div class="hm-footer" id="historyFooter" style="display: none;">
+            <button id="historyCopyAllBtn" class="btn-subtle" title="Copy History Tape">Copy</button>
+            <button id="historyClearBtn" class="btn-icon-subtle" title="Clear all history" aria-label="Clear all history">
+              <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
+                <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5zm2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5zm3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0V6z"/>
+                <path fill-rule="evenodd" d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1v1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4H4.118zM2.5 3V2h11v1h-11z"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Memory Tab Content -->
+        <div id="panelMemory" class="hm-content" role="tabpanel" style="display: none;">
+          <div id="memoryList" class="memory-list">
+            <div class="hm-empty-state" id="memoryEmptyState">
+              <p>There’s nothing saved in memory.</p>
+            </div>
+          </div>
+
+          <div class="hm-footer" id="memoryFooter" style="display: none;">
+            <button id="memoryClearAllBtn" class="btn-icon-subtle" title="Clear Memory" aria-label="Clear memory">
+              <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
+                <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5zm2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5zm3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0V6z"/>
+                <path fill-rule="evenodd" d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1v1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4H4.118zM2.5 3V2h11v1h-11z"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </aside>
+
+    </div>
+  </div>
+
+  <!-- Toast Notification Alert -->
+  <div id="toastNotification" class="win-toast" role="status" aria-live="polite"></div>
+
+  <!-- Application Script -->
+  <script src="app.js?v=26"></script>
+</body>
+</html>

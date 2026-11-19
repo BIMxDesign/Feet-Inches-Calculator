@@ -1,0 +1,58 @@
+{
+  "name": "Calculator - Windows 11 Architect Edition",
+  "short_name": "Calculator",
+  "description": "Windows 11 style Calculator with Architectural Feet & Inches, Fractional Math, Scales, Area, Volume, Framing, and Unit Converters.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f3f3f3",
+  "theme_color": "#f3f3f3",
+  "categories": ["utilities", "productivity", "construction", "architecture"],
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Standard Calculator",
+      "short_name": "Standard",
+      "url": "./index.html#standard",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Feet & Inches Calculator",
+      "short_name": "Feet-Inches",
+      "url": "./index.html#feet-inches",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Architectural Scales",
+      "short_name": "Scales",
+      "url": "./index.html#scales",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Area Takeoff",
+      "short_name": "Area",
+      "url": "./index.html#area",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}
