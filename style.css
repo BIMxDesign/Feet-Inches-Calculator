@@ -951,6 +951,7 @@ body[data-theme="dark"] .mem-btn:hover:not(.disabled) {
   align-items: baseline;
   justify-content: flex-end;
   gap: 12px;
+  margin-bottom: 2px;
 }
 
 .arch-primary {
@@ -998,7 +999,7 @@ body[data-theme="dark"] .mem-btn:hover:not(.disabled) {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  margin-top: 6px;
+  margin-top: 14px;
   width: 100%;
 }
 

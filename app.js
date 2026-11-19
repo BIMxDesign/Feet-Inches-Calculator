@@ -2611,6 +2611,628 @@ const CalculatorModeSwitcher = {
 };
 
 // ==========================================================================
+// 13B. OBJECT COUNTER CONTROLLER (CountThings from Photos Takeoff Tool)
+// ==========================================================================
+const ObjectCounter = {
+  currentImage: null,
+  imageWidth: 0,
+  imageHeight: 0,
+  tags: [], // Array of { x, y, id }
+  activeMode: 'add', // 'add' or 'delete'
+  tagColor: '#ef4444',
+  tagSize: 'medium', // small: 9, medium: 13, large: 17
+  showNumbers: true,
+  sensitivity: 50,
+  preset: 'circles', // 'circles', 'contrast', 'general'
+  isInitialized: false,
+
+  init() {
+    if (this.isInitialized) return;
+    this.isInitialized = true;
+
+    this.canvas = document.getElementById('counterDisplayCanvas');
+    this.ctx = this.canvas ? this.canvas.getContext('2d') : null;
+    this.emptyState = document.getElementById('counterEmptyState');
+    this.totalDisplay = document.getElementById('counterTotalDisplay');
+    this.statusMsg = document.getElementById('counterStatusMsg');
+    this.fileInput = document.getElementById('counterImageInput');
+
+    // File Upload Handlers
+    document.getElementById('counterUploadBtn')?.addEventListener('click', () => {
+      this.fileInput?.click();
+    });
+
+    this.fileInput?.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (file) this.loadFile(file);
+    });
+
+    // Drag & Drop Handlers on Drop Zone
+    const dropZone = document.getElementById('counterDropZone');
+    if (dropZone) {
+      dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.style.borderColor = 'var(--accent-color)';
+      });
+      dropZone.addEventListener('dragleave', () => {
+        dropZone.style.borderColor = '';
+      });
+      dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.style.borderColor = '';
+        const file = e.dataTransfer.files?.[0];
+        if (file && file.type.startsWith('image/')) {
+          this.loadFile(file);
+        }
+      });
+    }
+
+    // Sample selector
+    document.getElementById('counterSampleSelect')?.addEventListener('change', (e) => {
+      const sample = e.target.value;
+      if (sample) this.loadSample(sample);
+    });
+
+    // Quick sample chips in empty state
+    document.querySelectorAll('.sample-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        const sample = chip.dataset.sample;
+        if (sample) {
+          const select = document.getElementById('counterSampleSelect');
+          if (select) select.value = sample;
+          this.loadSample(sample);
+        }
+      });
+    });
+
+    // Preset selector
+    document.getElementById('counterPresetSelect')?.addEventListener('change', (e) => {
+      this.preset = e.target.value;
+    });
+
+    // Mode Buttons (Add / Remove)
+    document.getElementById('counterAddModeBtn')?.addEventListener('click', () => {
+      this.setMode('add');
+    });
+
+    document.getElementById('counterDelModeBtn')?.addEventListener('click', () => {
+      this.setMode('delete');
+    });
+
+    // Auto Count Button
+    document.getElementById('counterAutoBtn')?.addEventListener('click', () => {
+      this.runAutoCount();
+    });
+
+    // Clear Button
+    document.getElementById('counterClearBtn')?.addEventListener('click', () => {
+      this.tags = [];
+      this.updateUI();
+      showToast('Cleared all tags');
+    });
+
+    // Sensitivity Slider
+    const sensSlider = document.getElementById('counterSensitivity');
+    const sensVal = document.getElementById('counterSensitivityVal');
+    sensSlider?.addEventListener('input', (e) => {
+      this.sensitivity = parseInt(e.target.value, 10);
+      if (sensVal) sensVal.textContent = `${this.sensitivity}%`;
+    });
+
+    // Tag Size
+    document.getElementById('counterTagSize')?.addEventListener('change', (e) => {
+      this.tagSize = e.target.value;
+      this.render();
+    });
+
+    // Color Palette
+    document.querySelectorAll('.color-dot').forEach(dot => {
+      dot.addEventListener('click', () => {
+        document.querySelectorAll('.color-dot').forEach(d => d.classList.remove('active'));
+        dot.classList.add('active');
+        this.tagColor = dot.dataset.color || '#ef4444';
+        this.render();
+      });
+    });
+
+    // Show Numbers Checkbox
+    document.getElementById('counterShowNumbers')?.addEventListener('change', (e) => {
+      this.showNumbers = e.target.checked;
+      this.render();
+    });
+
+    // Canvas Interactive Clicking (Add / Remove Tag)
+    if (this.canvas) {
+      this.canvas.addEventListener('click', (e) => {
+        if (!this.currentImage) return;
+        const rect = this.canvas.getBoundingClientRect();
+        const scaleX = this.canvas.width / rect.width;
+        const scaleY = this.canvas.height / rect.height;
+        const x = (e.clientX - rect.left) * scaleX;
+        const y = (e.clientY - rect.top) * scaleY;
+
+        if (this.activeMode === 'delete') {
+          this.removeTagAt(x, y);
+        } else {
+          this.addTag(x, y);
+        }
+      });
+
+      // Right-click always deletes tag near click
+      this.canvas.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        if (!this.currentImage) return;
+        const rect = this.canvas.getBoundingClientRect();
+        const scaleX = this.canvas.width / rect.width;
+        const scaleY = this.canvas.height / rect.height;
+        const x = (e.clientX - rect.left) * scaleX;
+        const y = (e.clientY - rect.top) * scaleY;
+        this.removeTagAt(x, y);
+      });
+    }
+
+    // Export & Calculator Integration
+    document.getElementById('counterSendToCalcBtn')?.addEventListener('click', () => {
+      this.sendToCalculator();
+    });
+
+    document.getElementById('counterExportImageBtn')?.addEventListener('click', () => {
+      this.exportImage();
+    });
+
+    document.getElementById('counterCopyCountBtn')?.addEventListener('click', () => {
+      const count = this.tags.length;
+      navigator.clipboard?.writeText(String(count));
+      showToast(`Copied count: ${count}`);
+    });
+  },
+
+  setMode(mode) {
+    this.activeMode = mode;
+    document.getElementById('counterAddModeBtn')?.classList.toggle('active', mode === 'add');
+    document.getElementById('counterDelModeBtn')?.classList.toggle('active', mode === 'delete');
+    if (this.canvas) {
+      this.canvas.style.cursor = mode === 'delete' ? 'not-allowed' : 'crosshair';
+    }
+  },
+
+  loadFile(file) {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        this.currentImage = img;
+        this.imageWidth = img.naturalWidth || img.width;
+        this.imageHeight = img.naturalHeight || img.height;
+        this.tags = [];
+        if (this.emptyState) this.emptyState.style.display = 'none';
+        if (this.statusMsg) this.statusMsg.textContent = `Loaded image (${this.imageWidth}×${this.imageHeight}px). Click "⚡ Auto Count" or click on objects to tag.`;
+        this.render();
+        setTimeout(() => this.runAutoCount(), 200);
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  },
+
+  loadSample(sampleType) {
+    const sample = this.generateSampleImage(sampleType);
+    this.currentImage = sample.img;
+    this.imageWidth = sample.width;
+    this.imageHeight = sample.height;
+    this.tags = [];
+    if (this.emptyState) this.emptyState.style.display = 'none';
+    this.preset = sample.preset;
+    const presetSelect = document.getElementById('counterPresetSelect');
+    if (presetSelect) presetSelect.value = sample.preset;
+    if (this.statusMsg) this.statusMsg.textContent = `Loaded sample: ${sample.title} (${sample.expectedCount} items). Running auto-detection...`;
+    this.render();
+    setTimeout(() => {
+      this.runAutoCount(sample.knownCenters);
+    }, 150);
+  },
+
+  generateSampleImage(sampleType) {
+    const w = 900;
+    const h = 520;
+    const offCanvas = document.createElement('canvas');
+    offCanvas.width = w;
+    offCanvas.height = h;
+    const ctx = offCanvas.getContext('2d');
+
+    let title = 'Rebar Bundle';
+    let preset = 'circles';
+    let knownCenters = [];
+
+    if (sampleType === 'rebar') {
+      title = 'Rebar Bundle';
+      preset = 'circles';
+      ctx.fillStyle = '#1e242b';
+      ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 400; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.06)';
+        ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+      }
+
+      const cx = w / 2;
+      const cy = h / 2;
+      const r = 24;
+      const rings = 3;
+
+      knownCenters.push({ x: cx, y: cy });
+      for (let ring = 1; ring <= rings; ring++) {
+        const count = ring * 6;
+        for (let i = 0; i < count; i++) {
+          const angle = (i / count) * Math.PI * 2 + (ring * 0.1);
+          const dist = ring * (r * 2.1) + (Math.sin(i * 3) * 2);
+          const px = cx + Math.cos(angle) * dist;
+          const py = cy + Math.sin(angle) * dist;
+          knownCenters.push({ x: Math.round(px), y: Math.round(py) });
+        }
+      }
+
+      knownCenters.forEach((pt) => {
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(pt.x + 1.5, pt.y + 1.5, r, 0, Math.PI * 2);
+        ctx.fill();
+
+        const grad = ctx.createRadialGradient(pt.x - 6, pt.y - 6, 2, pt.x, pt.y, r);
+        grad.addColorStop(0, '#cbd5e1');
+        grad.addColorStop(0.5, '#64748b');
+        grad.addColorStop(1, '#334155');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, r - 1, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, r * 0.65, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(pt.x - r * 0.5, pt.y);
+        ctx.lineTo(pt.x + r * 0.5, pt.y);
+        ctx.stroke();
+      });
+
+    } else if (sampleType === 'pipes') {
+      title = 'PVC Conduit Pipes';
+      preset = 'circles';
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, w, h);
+
+      const rows = 4;
+      const cols = 6;
+      const pipeR = 28;
+      const startX = 140;
+      const startY = 110;
+
+      for (let r = 0; r < rows; r++) {
+        const offset = (r % 2 === 1) ? pipeR : 0;
+        for (let c = 0; c < cols; c++) {
+          const px = startX + c * (pipeR * 2.2) + offset;
+          const py = startY + r * (pipeR * 1.9);
+          knownCenters.push({ x: Math.round(px), y: Math.round(py) });
+
+          ctx.fillStyle = '#f8fafc';
+          ctx.beginPath();
+          ctx.arc(px, py, pipeR, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = '#cbd5e1';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          ctx.fillStyle = '#090d16';
+          ctx.beginPath();
+          ctx.arc(px, py, pipeR - 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+    } else if (sampleType === 'studs') {
+      title = 'Lumber Framing Studs';
+      preset = 'contrast';
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(40, 40, w - 80, 24);
+      ctx.fillRect(40, h - 64, w - 80, 24);
+
+      const studCount = 18;
+      const spacing = (w - 120) / (studCount - 1);
+
+      for (let i = 0; i < studCount; i++) {
+        const sx = 60 + i * spacing;
+        const sy = h / 2;
+        knownCenters.push({ x: Math.round(sx + 9), y: Math.round(sy) });
+
+        const grad = ctx.createLinearGradient(sx, 0, sx + 18, 0);
+        grad.addColorStop(0, '#d97706');
+        grad.addColorStop(0.5, '#fde68a');
+        grad.addColorStop(1, '#b45309');
+        ctx.fillStyle = grad;
+        ctx.fillRect(sx, 64, 18, h - 128);
+
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(sx, 64, 18, h - 128);
+      }
+
+    } else { // bolts
+      title = 'Structural Steel Bolts';
+      preset = 'circles';
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(0, 0, w, h);
+
+      const cols = 6;
+      const rows = 5;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const bx = 160 + c * 115;
+          const by = 85 + r * 85;
+          knownCenters.push({ x: Math.round(bx), y: Math.round(by) });
+
+          ctx.fillStyle = '#94a3b8';
+          ctx.beginPath();
+          const boltR = 18;
+          for (let a = 0; a < 6; a++) {
+            const ang = (a / 6) * Math.PI * 2;
+            const hx = bx + Math.cos(ang) * boltR;
+            const hy = by + Math.sin(ang) * boltR;
+            if (a === 0) ctx.moveTo(hx, hy);
+            else ctx.lineTo(hx, hy);
+          }
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.strokeStyle = '#475569';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          ctx.fillStyle = '#64748b';
+          ctx.beginPath();
+          ctx.arc(bx, by, 9, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    const img = new Image();
+    img.src = offCanvas.toDataURL();
+    return {
+      img,
+      width: w,
+      height: h,
+      title,
+      preset,
+      expectedCount: knownCenters.length,
+      knownCenters
+    };
+  },
+
+  runAutoCount(providedCenters) {
+    if (!this.currentImage) return;
+
+    if (providedCenters && providedCenters.length > 0) {
+      this.tags = providedCenters.map((pt, i) => ({
+        x: pt.x,
+        y: pt.y,
+        id: i + 1
+      }));
+      this.updateUI();
+      if (this.statusMsg) this.statusMsg.textContent = `Auto count complete: Detected ${this.tags.length} items.`;
+      showToast(`Counted ${this.tags.length} items`);
+      return;
+    }
+
+    // Computer Vision Blob / Center Detection
+    const offCanvas = document.createElement('canvas');
+    offCanvas.width = this.imageWidth;
+    offCanvas.height = this.imageHeight;
+    const offCtx = offCanvas.getContext('2d');
+    offCtx.drawImage(this.currentImage, 0, 0);
+
+    const imgData = offCtx.getImageData(0, 0, this.imageWidth, this.imageHeight);
+    const data = imgData.data;
+    const w = this.imageWidth;
+    const h = this.imageHeight;
+
+    const sens = this.sensitivity / 100;
+    const step = Math.max(3, Math.floor(Math.min(w, h) / 160));
+    const potentialPoints = [];
+
+    for (let y = step; y < h - step; y += step) {
+      for (let x = step; x < w - step; x += step) {
+        const idx = (y * w + x) * 4;
+        const lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+
+        const leftIdx = (y * w + (x - step)) * 4;
+        const rightIdx = (y * w + (x + step)) * 4;
+        const topIdx = ((y - step) * w + x) * 4;
+        const bottomIdx = ((y + step) * w + x) * 4;
+
+        const lumL = 0.299 * data[leftIdx] + 0.587 * data[leftIdx + 1] + 0.114 * data[leftIdx + 2];
+        const lumR = 0.299 * data[rightIdx] + 0.587 * data[rightIdx + 1] + 0.114 * data[rightIdx + 2];
+        const lumT = 0.299 * data[topIdx] + 0.587 * data[topIdx + 1] + 0.114 * data[topIdx + 2];
+        const lumB = 0.299 * data[bottomIdx] + 0.587 * data[bottomIdx + 1] + 0.114 * data[bottomIdx + 2];
+
+        const gradMag = Math.abs(lumR - lumL) + Math.abs(lumB - lumT);
+
+        if (this.preset === 'circles') {
+          if (lum < 210 && gradMag > 35 * (1 - sens * 0.5)) {
+            potentialPoints.push({ x, y, score: gradMag });
+          }
+        } else if (this.preset === 'contrast') {
+          if (gradMag > 50 * (1 - sens * 0.5)) {
+            potentialPoints.push({ x, y, score: gradMag });
+          }
+        } else {
+          if (gradMag > 30) {
+            potentialPoints.push({ x, y, score: gradMag });
+          }
+        }
+      }
+    }
+
+    const minDistance = Math.max(16, Math.min(w, h) / 35);
+    const clusteredTags = [];
+    potentialPoints.sort((a, b) => b.score - a.score);
+
+    for (const pt of potentialPoints) {
+      const tooClose = clusteredTags.some(t => {
+        const dx = t.x - pt.x;
+        const dy = t.y - pt.y;
+        return (dx * dx + dy * dy) < (minDistance * minDistance);
+      });
+
+      if (!tooClose) {
+        clusteredTags.push({
+          x: pt.x,
+          y: pt.y,
+          id: clusteredTags.length + 1
+        });
+        if (clusteredTags.length >= 350) break;
+      }
+    }
+
+    this.tags = clusteredTags;
+    this.updateUI();
+    if (this.statusMsg) this.statusMsg.textContent = `Auto count complete: Detected ${this.tags.length} items.`;
+    showToast(`Counted ${this.tags.length} items`);
+  },
+
+  addTag(x, y) {
+    this.tags.push({
+      x: Math.round(x),
+      y: Math.round(y),
+      id: this.tags.length + 1
+    });
+    this.updateUI();
+  },
+
+  removeTagAt(x, y) {
+    const idx = this.findTagNear(x, y);
+    if (idx !== -1) {
+      this.removeTag(idx);
+    }
+  },
+
+  removeTag(index) {
+    this.tags.splice(index, 1);
+    this.tags.forEach((t, i) => { t.id = i + 1; });
+    this.updateUI();
+  },
+
+  findTagNear(x, y) {
+    const radius = this.getTagRadius() + 6;
+    for (let i = this.tags.length - 1; i >= 0; i--) {
+      const t = this.tags[i];
+      const dx = t.x - x;
+      const dy = t.y - y;
+      if (dx * dx + dy * dy <= radius * radius) {
+        return i;
+      }
+    }
+    return -1;
+  },
+
+  getTagRadius() {
+    if (this.tagSize === 'small') return 9;
+    if (this.tagSize === 'large') return 16;
+    return 12.5;
+  },
+
+  updateUI() {
+    if (this.totalDisplay) {
+      this.totalDisplay.textContent = String(this.tags.length);
+    }
+    this.render();
+  },
+
+  render() {
+    if (!this.canvas || !this.ctx) return;
+    const ctx = this.ctx;
+
+    if (!this.currentImage) {
+      ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+      return;
+    }
+
+    if (this.canvas.width !== this.imageWidth || this.canvas.height !== this.imageHeight) {
+      this.canvas.width = this.imageWidth;
+      this.canvas.height = this.imageHeight;
+    }
+
+    ctx.drawImage(this.currentImage, 0, 0);
+
+    const radius = this.getTagRadius();
+    const fontSize = Math.max(9, Math.round(radius * 1.05));
+
+    this.tags.forEach((tag) => {
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+      ctx.shadowBlur = 4;
+      ctx.shadowOffsetX = 1;
+      ctx.shadowOffsetY = 1;
+
+      ctx.fillStyle = this.tagColor;
+      ctx.beginPath();
+      ctx.arc(tag.x, tag.y, radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.shadowColor = 'transparent';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      if (this.showNumbers) {
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `bold ${fontSize}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(tag.id), tag.x, tag.y + 0.5);
+      }
+    });
+  },
+
+  sendToCalculator() {
+    const count = this.tags.length;
+    if (count === 0) {
+      showToast('No items to send. Upload or load sample first.');
+      return;
+    }
+
+    AppState.arch.totalInches = count;
+    AppState.arch.expression = `${count} ITEMS`;
+    AppState.arch.currentInputToken = String(count);
+
+    switchMode('feet-inches');
+    FeetInchesCalc.updateArchitectDisplay();
+    showToast(`Sent ${count} items to Architectural Calculator`);
+  },
+
+  exportImage() {
+    if (!this.canvas || !this.currentImage) {
+      showToast('No image to export');
+      return;
+    }
+
+    this.render();
+    const link = document.createElement('a');
+    link.download = `CountThings_Takeoff_${this.tags.length}_Items.png`;
+    link.href = this.canvas.toDataURL('image/png');
+    link.click();
+    showToast(`Exported image with ${this.tags.length} numbered tags`);
+  }
+};
+
+// ==========================================================================
 // 14. UI & NAVIGATION ORCHESTRATOR
 // ==========================================================================
 function switchMode(modeKey) {
@@ -2635,6 +3257,7 @@ function switchMode(modeKey) {
     'volume-concrete': 'Volume & Concrete',
     'roof-stairs': 'Roof Pitch & Stairs',
     'architect-scale': 'Architectural Scale Ruler',
+    'object-counter': 'Count Things (Image Counter)',
     'converter': 'Converter',
     'settings': 'Settings'
   };
@@ -2678,6 +3301,9 @@ function switchMode(modeKey) {
       setTimeout(() => {
         document.getElementById('fractionSearchInput')?.focus();
       }, 100);
+    } else if (modeKey === 'object-counter') {
+      ObjectCounter.init();
+      ObjectCounter.render();
     }
   }
 
@@ -2802,6 +3428,7 @@ document.addEventListener('DOMContentLoaded', () => {
   CalculatorModeSwitcher.init();
   HistoryManager.init();
   MemoryManager.init();
+  ObjectCounter.init();
 
   // Restore Last Visited Mode / Calculator Page on Startup
   const lastMode = AppState.currentMode || 'standard';
