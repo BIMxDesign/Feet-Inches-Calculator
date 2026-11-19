@@ -795,6 +795,15 @@ const FeetInchesCalc = {
       this.updateStudLegend();
     }
 
+    const studWrap = document.getElementById('tapeStudLegendWrap');
+    if (studWrap) {
+      studWrap.addEventListener('click', (e) => {
+        if (e.target !== this.studSelectEl) {
+          this.studSelectEl?.focus();
+        }
+      });
+    }
+
     const toggleTapeBtn = document.getElementById('toggleTapeBtn');
     if (toggleTapeBtn) {
       toggleTapeBtn.addEventListener('click', () => {
@@ -818,25 +827,21 @@ const FeetInchesCalc = {
   },
 
   updateStudLegend() {
-    const legendTextEl = document.getElementById('tapeStudLegendText');
-    const legendDotEl = document.querySelector('#tapeStudLegend .dot.stud');
-    if (!legendTextEl) return;
+    const studDotEl = document.getElementById('tapeStudLegendDot');
     const spacing = AppState.arch.studSpacing !== undefined ? AppState.arch.studSpacing : 16;
-    if (spacing === 16) {
-      legendTextEl.textContent = '16″ Framing Stud';
-      if (legendDotEl) { legendDotEl.style.display = 'inline-block'; legendDotEl.style.background = '#ef4444'; }
-    } else if (spacing === 24) {
-      legendTextEl.textContent = '24″ Framing Stud';
-      if (legendDotEl) { legendDotEl.style.display = 'inline-block'; legendDotEl.style.background = '#ef4444'; }
-    } else if (spacing === 12) {
-      legendTextEl.textContent = '12″ Framing Stud';
-      if (legendDotEl) { legendDotEl.style.display = 'inline-block'; legendDotEl.style.background = '#ef4444'; }
-    } else if (spacing === 19.2) {
-      legendTextEl.textContent = '19.2″ Truss Mark (Black Diamond)';
-      if (legendDotEl) { legendDotEl.style.display = 'inline-block'; legendDotEl.style.background = '#111827'; }
-    } else {
-      legendTextEl.textContent = 'Stud Marks (Off)';
-      if (legendDotEl) legendDotEl.style.display = 'none';
+    if (this.studSelectEl) {
+      this.studSelectEl.value = String(spacing);
+    }
+    if (studDotEl) {
+      if (Math.abs(spacing - 19.2) < 0.05) {
+        studDotEl.style.display = 'inline-block';
+        studDotEl.style.background = '#111827';
+      } else if (spacing > 0) {
+        studDotEl.style.display = 'inline-block';
+        studDotEl.style.background = '#ef4444';
+      } else {
+        studDotEl.style.display = 'none';
+      }
     }
   },
 
@@ -3599,8 +3604,8 @@ document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('.display-container').forEach(dc => {
     dc.setAttribute('title', 'Click to copy result');
     dc.addEventListener('click', (e) => {
-      // If user clicked a unit chip, scale strip, or child interactive element, let its own handler handle it
-      if (e.target.closest('.unit-chip') || e.target.closest('.arch-scale-strip') || e.target.closest('.accuracy-badge')) {
+      // If user clicked a unit chip, tape card, scale strip, or child interactive element, let its own handler handle it
+      if (e.target.closest('.unit-chip') || e.target.closest('#archTapeCard') || e.target.closest('.arch-tools-card') || e.target.closest('.arch-scale-strip') || e.target.closest('.accuracy-badge')) {
         return;
       }
       const display = dc.querySelector('.primary-display') || dc;

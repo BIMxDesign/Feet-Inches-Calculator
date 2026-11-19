@@ -1225,6 +1225,35 @@ body[data-theme="dark"] .chip-unit-grey {
   gap: 5px;
 }
 
+.leg-stud-interactive {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 6px 2px 4px;
+  border-radius: var(--radius-sm);
+  background: rgba(0, 0, 0, 0.04);
+  border: 1px solid var(--border-subtle);
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.leg-stud-interactive:hover {
+  background: var(--btn-fn-hover);
+  border-color: var(--accent-color);
+}
+
+.legend-stud-select {
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+}
+
 .dot {
   width: 8px;
   height: 8px;
