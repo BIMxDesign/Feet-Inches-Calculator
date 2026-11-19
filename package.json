@@ -1,0 +1,32 @@
+{
+  "name": "windows-11-architect-calculator",
+  "version": "1.0.0",
+  "description": "Windows 11 Fluent Design Calculator with Architectural Feet & Inches, Fractional Math, Machinist 64ths Equivalents, Scales, Area & Concrete Takeoffs, and Unit Converters.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "keywords": [
+    "calculator",
+    "windows-11",
+    "fluent-design",
+    "architectural-calculator",
+    "feet-and-inches",
+    "fractions",
+    "machinist-chart",
+    "scale-ruler",
+    "area-takeoff",
+    "concrete-calculator",
+    "unit-converter",
+    "pwa",
+    "offline-first"
+  ],
+  "author": "",
+  "license": "MIT",
+  "homepage": "https://github.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com"
+  }
+}
