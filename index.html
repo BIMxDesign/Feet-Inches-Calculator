@@ -16,7 +16,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
 
   <!-- Windows 11 Fluent Stylesheet -->
-  <link rel="stylesheet" href="style.css?v=35">
+  <link rel="stylesheet" href="style.css?v=39">
 </head>
 <body data-theme="light">
 
@@ -126,6 +126,13 @@
                 </svg>
               </span>
               <span class="item-label">Converter</span>
+            </button>
+
+            <!-- REVIT FORMULA & GEOMETRY SOLVER TAB -->
+            <button class="drawer-item" data-mode="revit-formula" id="drawerItemRevitFormula">
+              <span class="item-indicator"></span>
+              <span class="item-icon">📐</span>
+              <span class="item-label">Revit Formula</span>
             </button>
           </div>
         </div>
@@ -631,8 +638,14 @@
                 <div class="dim-field-group" id="areaDimA">
                   <label class="fluent-label" id="areaDimALabel">Length / Base:</label>
                   <div class="ft-in-inputs">
-                    <input type="number" id="areaL_ft" class="fluent-num-input" placeholder="0" min="0"><span class="unit-text">ft</span>
-                    <input type="number" id="areaL_in" class="fluent-num-input" placeholder="0" min="0" max="11"><span class="unit-text">in</span>
+                    <div class="ft-in-box">
+                      <input type="number" id="areaL_ft" class="fluent-num-input" placeholder="0" min="0">
+                      <span class="unit-text">ft</span>
+                    </div>
+                    <div class="ft-in-box">
+                      <input type="number" id="areaL_in" class="fluent-num-input" placeholder="0" min="0" max="11">
+                      <span class="unit-text">in</span>
+                    </div>
                     <select id="areaL_frac" class="fluent-select frac-select">
                       <option value="0">0″</option>
                       <option value="0.125">1/8″</option>
@@ -649,8 +662,14 @@
                 <div class="dim-field-group" id="areaDimB">
                   <label class="fluent-label" id="areaDimBLabel">Width / Height:</label>
                   <div class="ft-in-inputs">
-                    <input type="number" id="areaW_ft" class="fluent-num-input" placeholder="0" min="0"><span class="unit-text">ft</span>
-                    <input type="number" id="areaW_in" class="fluent-num-input" placeholder="0" min="0" max="11"><span class="unit-text">in</span>
+                    <div class="ft-in-box">
+                      <input type="number" id="areaW_ft" class="fluent-num-input" placeholder="0" min="0">
+                      <span class="unit-text">ft</span>
+                    </div>
+                    <div class="ft-in-box">
+                      <input type="number" id="areaW_in" class="fluent-num-input" placeholder="0" min="0" max="11">
+                      <span class="unit-text">in</span>
+                    </div>
                     <select id="areaW_frac" class="fluent-select frac-select">
                       <option value="0">0″</option>
                       <option value="0.125">1/8″</option>
@@ -664,7 +683,7 @@
                   </div>
                 </div>
 
-                <div class="dim-field-group">
+                <div class="dim-field-group dim-field-waste">
                   <label for="areaWasteFactor" class="fluent-label">Cutting Scrap Waste:</label>
                   <select id="areaWasteFactor" class="fluent-select">
                     <option value="0">0% (Exact)</option>
@@ -730,23 +749,38 @@
                 <div class="dim-field-group" id="volDimL">
                   <label class="fluent-label" id="volDimLLabel">Length:</label>
                   <div class="ft-in-inputs">
-                    <input type="number" id="volL_ft" class="fluent-num-input" placeholder="0" min="0"><span class="unit-text">ft</span>
-                    <input type="number" id="volL_in" class="fluent-num-input" placeholder="0" min="0" max="11"><span class="unit-text">in</span>
+                    <div class="ft-in-box">
+                      <input type="number" id="volL_ft" class="fluent-num-input" placeholder="0" min="0">
+                      <span class="unit-text">ft</span>
+                    </div>
+                    <div class="ft-in-box">
+                      <input type="number" id="volL_in" class="fluent-num-input" placeholder="0" min="0" max="11">
+                      <span class="unit-text">in</span>
+                    </div>
                   </div>
                 </div>
 
                 <div class="dim-field-group" id="volDimW">
                   <label class="fluent-label" id="volDimWLabel">Width (or Diameter):</label>
                   <div class="ft-in-inputs">
-                    <input type="number" id="volW_ft" class="fluent-num-input" placeholder="0" min="0"><span class="unit-text">ft</span>
-                    <input type="number" id="volW_in" class="fluent-num-input" placeholder="0" min="0" max="11"><span class="unit-text">in</span>
+                    <div class="ft-in-box">
+                      <input type="number" id="volW_ft" class="fluent-num-input" placeholder="0" min="0">
+                      <span class="unit-text">ft</span>
+                    </div>
+                    <div class="ft-in-box">
+                      <input type="number" id="volW_in" class="fluent-num-input" placeholder="0" min="0" max="11">
+                      <span class="unit-text">in</span>
+                    </div>
                   </div>
                 </div>
 
                 <div class="dim-field-group">
                   <label class="fluent-label">Thickness / Depth:</label>
                   <div class="ft-in-inputs">
-                    <input type="number" id="volD_in" class="fluent-num-input" value="4" min="0"><span class="unit-text">in</span>
+                    <div class="ft-in-box" style="flex: 0 0 90px;">
+                      <input type="number" id="volD_in" class="fluent-num-input" value="4" min="0">
+                      <span class="unit-text">in</span>
+                    </div>
                     <select id="volPresetDepth" class="fluent-select">
                       <option value="4" selected>4″ Slab</option>
                       <option value="5">5″ Driveway</option>
@@ -948,6 +982,8 @@
                     <label for="counterSampleSelect" class="counter-label">Sample:</label>
                     <select id="counterSampleSelect" class="fluent-select counter-mini-select">
                       <option value="" disabled selected>Load Sample...</option>
+                      <option value="timber-logs">Timber Logs on Truck (48 pcs)</option>
+                      <option value="copper-pipes">Copper Pipes Bundle (56 pcs)</option>
                       <option value="rebar">Rebar Bundle (38 pcs)</option>
                       <option value="pipes">PVC Conduit Pipes (24 pcs)</option>
                       <option value="studs">Lumber Framing Studs (18 pcs)</option>
@@ -959,7 +995,7 @@
                   <div class="counter-field-wrap">
                     <label for="counterPresetSelect" class="counter-label">Detection:</label>
                     <select id="counterPresetSelect" class="fluent-select counter-mini-select">
-                      <option value="circles" selected>Circles (Rebar / Pipes / Logs)</option>
+                      <option value="circles" selected>Round Pipes / Rebar / Logs (Radial Symmetry)</option>
                       <option value="contrast">High Contrast (Studs / Bricks / Blocks)</option>
                       <option value="general">Universal Blobs (Hardware / Fasteners)</option>
                     </select>
@@ -970,6 +1006,18 @@
                   <!-- Auto Count Button -->
                   <button type="button" id="counterAutoBtn" class="btn-counter-accent" title="Run Automated Computer Vision Detection">
                     ⚡ Auto Count
+                  </button>
+                  <!-- Highlight Area Tool -->
+                  <button type="button" id="counterHighlightBtn" class="btn-counter-tool" title="Click &amp; drag on photo to highlight the counting area (e.g. around logs)">
+                    🖍️ Highlight Area
+                  </button>
+                  <!-- Clear Highlight Area Button -->
+                  <button type="button" id="counterClearAreaBtn" class="btn-counter-tool" style="display: none;" title="Clear highlighted counting area and count entire image">
+                    ✕ Clear Area
+                  </button>
+                  <!-- Sample 1 Object (Guide Object) -->
+                  <button type="button" id="counterSampleObjectBtn" class="btn-counter-tool" title="Click on one object in the photo to auto-calibrate size &amp; detection">
+                    🎯 Sample 1 Object
                   </button>
                   <!-- Add Tag Mode Button -->
                   <button type="button" id="counterAddModeBtn" class="btn-counter-tool active" title="Click on image to add a tag">
@@ -989,16 +1037,22 @@
               <!-- Tuning / Settings Strip -->
               <div class="counter-tuning-bar">
                 <div class="tuning-item">
+                  <label for="counterObjSize" class="tuning-label" title="Expected diameter of objects in pixels">Diameter:</label>
+                  <input type="range" id="counterObjSize" min="14" max="140" value="38" class="tuning-slider">
+                  <span id="counterObjSizeVal" class="tuning-val">38px</span>
+                </div>
+                <div class="tuning-item">
                   <label for="counterSensitivity" class="tuning-label">Sensitivity:</label>
-                  <input type="range" id="counterSensitivity" min="10" max="90" value="50" class="tuning-slider">
+                  <input type="range" id="counterSensitivity" min="10" max="95" value="50" class="tuning-slider">
                   <span id="counterSensitivityVal" class="tuning-val">50%</span>
                 </div>
                 <div class="tuning-item">
                   <label for="counterTagSize" class="tuning-label">Tag Size:</label>
                   <select id="counterTagSize" class="fluent-select tuning-select">
-                    <option value="small">Small</option>
-                    <option value="medium" selected>Medium</option>
-                    <option value="large">Large</option>
+                    <option value="auto" selected>Auto Fit (0.4×)</option>
+                    <option value="small">Small (7px)</option>
+                    <option value="medium">Medium (11px)</option>
+                    <option value="large">Large (16px)</option>
                   </select>
                 </div>
                 <div class="tuning-item">
@@ -1032,6 +1086,8 @@
                   <p>Supports PNG, JPG, WebP. Count rebar ends, pipe bundles, framing studs, bolts, structural components, or blueprint symbols.</p>
                   <div class="empty-quick-samples">
                     <span>Or load a construction sample:</span>
+                    <button type="button" class="sample-chip" data-sample="timber-logs">🪵 Timber Logs (48)</button>
+                    <button type="button" class="sample-chip" data-sample="copper-pipes">Copper Pipes (56 pcs)</button>
                     <button type="button" class="sample-chip" data-sample="rebar">Rebar Bundle (38 pcs)</button>
                     <button type="button" class="sample-chip" data-sample="pipes">PVC Conduit Pipes (24 pcs)</button>
                     <button type="button" class="sample-chip" data-sample="studs">Framing Studs (18 pcs)</button>
@@ -1190,6 +1246,421 @@
           </div>
         </section>
 
+        <!-- ==================================================== -->
+        <!-- MODE: REVIT FORMULA & GEOMETRY SOLVER                -->
+        <!-- Based on Paul F. Aubin's Formula Finder, Habib       -->
+        <!-- Maddahi's Revit Geometry Solver & RevitForum         -->
+        <!-- ==================================================== -->
+        <section id="view-revit-formula" class="calc-view">
+          <div class="revit-formula-scroll">
+
+            <!-- Hero Header Card -->
+            <div class="fluent-card revit-hero-card">
+              <div class="revit-hero-header">
+                <div class="revit-hero-title-wrap">
+                  <div class="revit-badge-row">
+                    <span class="revit-pill-tag">BIM &amp; Family Editor</span>
+                    <span class="revit-version-tag">Autodesk Revit® Syntax</span>
+                  </div>
+                  <h3 class="revit-hero-title">Revit Formula &amp; Geometry Solver</h3>
+                  <p class="revit-hero-desc">
+                    Interactive parametric geometry solver and syntax cheat-sheet for Revit family creation. Generates syntax-checked formulas formatted for instant copy-pasting into Revit family parameters.
+                  </p>
+                </div>
+              </div>
+
+              <!-- Main Navigation Tabs -->
+              <div class="revit-nav-tabs" role="tablist">
+                <button type="button" class="revit-nav-tab active" data-revit-tab="geometry">
+                  <span class="tab-icon">📐</span> Geometry Solvers
+                </button>
+                <button type="button" class="revit-nav-tab" data-revit-tab="arrays">
+                  <span class="tab-icon">🧮</span> Arrays &amp; Rules
+                </button>
+                <button type="button" class="revit-nav-tab" data-revit-tab="cheatsheet">
+                  <span class="tab-icon">📖</span> Formula Tables &amp; Cheat Sheet
+                </button>
+              </div>
+            </div>
+
+            <!-- ================================================ -->
+            <!-- TAB 1: GEOMETRY SOLVERS                          -->
+            <!-- ================================================ -->
+            <div id="revitTab-geometry" class="revit-tab-content active">
+
+              <!-- Sub-selector Pills -->
+              <div class="revit-subnav-pills">
+                <button type="button" class="revit-subpill active" data-geom-sub="arc">⭕ Arc (Segment) Solver</button>
+                <button type="button" class="revit-subpill" data-geom-sub="triangle">📐 Right Triangle &amp; Pitch</button>
+                <button type="button" class="revit-subpill" data-geom-sub="polygon">🛑 Regular Polygon</button>
+                <button type="button" class="revit-subpill" data-geom-sub="stairs">🪜 Stairs &amp; Riser Geometry</button>
+              </div>
+
+              <!-- ARC & SEGMENT SOLVER (The #arc reference) -->
+              <div id="geomSec-arc" class="geom-sub-section active">
+                <div class="fluent-card revit-solver-card">
+                  <div class="revit-solver-grid">
+
+                    <!-- Left Column: Visual Vector Diagram & Parameter Mapper -->
+                    <div class="revit-diagram-col">
+                      <div class="revit-diagram-card">
+                        <div class="diagram-title-row">
+                          <span class="diagram-title">Interactive Arc Diagram</span>
+                          <span class="diagram-badge" id="arcDiagramBadge">Chord &amp; Rise</span>
+                        </div>
+                        <div class="svg-diagram-wrapper" id="arcSvgWrapper">
+                          <!-- Dynamic SVG inserted here -->
+                        </div>
+                        <div class="diagram-legend">
+                          <span class="legend-item"><span class="legend-dot dot-chord"></span> <strong>c (Chord):</strong> Span Width</span>
+                          <span class="legend-item"><span class="legend-dot dot-rise"></span> <strong>h (Rise):</strong> Sagitta / Crown</span>
+                          <span class="legend-item"><span class="legend-dot dot-radius"></span> <strong>r (Radius):</strong> Center to Arc</span>
+                          <span class="legend-item"><span class="legend-dot dot-arc"></span> <strong>s (Arc Length):</strong> Outer Curve</span>
+                        </div>
+                      </div>
+
+                      <!-- Parameter Name Customizer -->
+                      <div class="revit-param-mapper-card">
+                        <h4 class="mapper-title">Map Your Revit Parameter Names:</h4>
+                        <p class="mapper-desc">Change these to match your family parameters. Formulas below update instantly!</p>
+                        <div class="mapper-grid">
+                          <div class="mapper-item">
+                            <label for="paramArcChord">Chord (c):</label>
+                            <input type="text" id="paramArcChord" class="fluent-input mapper-input" value="Width" spellcheck="false">
+                          </div>
+                          <div class="mapper-item">
+                            <label for="paramArcRise">Rise / Sagitta (h):</label>
+                            <input type="text" id="paramArcRise" class="fluent-input mapper-input" value="Rise" spellcheck="false">
+                          </div>
+                          <div class="mapper-item">
+                            <label for="paramArcRadius">Radius (r):</label>
+                            <input type="text" id="paramArcRadius" class="fluent-input mapper-input" value="Radius" spellcheck="false">
+                          </div>
+                          <div class="mapper-item">
+                            <label for="paramArcAngle">Central Angle (θ):</label>
+                            <input type="text" id="paramArcAngle" class="fluent-input mapper-input" value="ArcAngle" spellcheck="false">
+                          </div>
+                          <div class="mapper-item">
+                            <label for="paramArcLength">Arc Length (s):</label>
+                            <input type="text" id="paramArcLength" class="fluent-input mapper-input" value="ArcLength" spellcheck="false">
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Right Column: Known Inputs, Live Calculator & Generated Formulas -->
+                    <div class="revit-controls-col">
+                      <div class="revit-inputs-box">
+                        <div class="control-row">
+                          <label for="arcSolveMode" class="fluent-label">Known Variables to Solve From:</label>
+                          <select id="arcSolveMode" class="fluent-select">
+                            <option value="chord_rise" selected>Chord (Width) &amp; Sagitta (Rise) Known — Common Arch</option>
+                            <option value="chord_radius">Chord (Width) &amp; Radius Known</option>
+                            <option value="radius_rise">Radius &amp; Sagitta (Rise) Known</option>
+                            <option value="radius_angle">Radius &amp; Central Angle Known</option>
+                          </select>
+                        </div>
+
+                        <!-- Numeric inputs for live testing -->
+                        <div class="revit-test-inputs-grid" id="arcTestInputs">
+                          <!-- Populated dynamically -->
+                        </div>
+
+                        <!-- Computed Live Test Results -->
+                        <div class="revit-results-summary" id="arcResultsSummary">
+                          <!-- Dynamic values -->
+                        </div>
+                      </div>
+
+                      <!-- Ready-to-Copy Revit Formulas -->
+                      <div class="revit-formulas-stack" id="arcFormulasList">
+                        <!-- Populated dynamically -->
+                      </div>
+                    </div>
+
+                  </div>
+                </div>
+              </div>
+
+              <!-- RIGHT TRIANGLE & PITCH SOLVER -->
+              <div id="geomSec-triangle" class="geom-sub-section" style="display: none;">
+                <div class="fluent-card revit-solver-card">
+                  <div class="revit-solver-grid">
+                    
+                    <div class="revit-diagram-col">
+                      <div class="revit-diagram-card">
+                        <div class="diagram-title-row">
+                          <span class="diagram-title">Right-Angled Triangle Diagram</span>
+                          <span class="diagram-badge" id="triDiagramBadge">Trigonometry &amp; Pitch</span>
+                        </div>
+                        <div class="svg-diagram-wrapper" id="triSvgWrapper">
+                          <!-- Dynamic Triangle SVG -->
+                        </div>
+                        <div class="diagram-legend">
+                          <span class="legend-item"><span class="legend-dot dot-chord"></span> <strong>a (Base / Run)</strong></span>
+                          <span class="legend-item"><span class="legend-dot dot-rise"></span> <strong>b (Height / Rise)</strong></span>
+                          <span class="legend-item"><span class="legend-dot dot-radius"></span> <strong>c (Hypotenuse / Slope)</strong></span>
+                          <span class="legend-item"><span class="legend-dot dot-arc"></span> <strong>θ (Slope Angle)</strong></span>
+                        </div>
+                      </div>
+
+                      <div class="revit-param-mapper-card">
+                        <h4 class="mapper-title">Map Your Revit Parameter Names:</h4>
+                        <div class="mapper-grid">
+                          <div class="mapper-item">
+                            <label for="paramTriBase">Base / Run (a):</label>
+                            <input type="text" id="paramTriBase" class="fluent-input mapper-input" value="Base" spellcheck="false">
+                          </div>
+                          <div class="mapper-item">
+                            <label for="paramTriHeight">Height / Rise (b):</label>
+                            <input type="text" id="paramTriHeight" class="fluent-input mapper-input" value="Height" spellcheck="false">
+                          </div>
+                          <div class="mapper-item">
+                            <label for="paramTriHyp">Hypotenuse (c):</label>
+                            <input type="text" id="paramTriHyp" class="fluent-input mapper-input" value="Hypotenuse" spellcheck="false">
+                          </div>
+                          <div class="mapper-item">
+                            <label for="paramTriAngle">Slope Angle (θ):</label>
+                            <input type="text" id="paramTriAngle" class="fluent-input mapper-input" value="SlopeAngle" spellcheck="false">
+                          </div>
+                          <div class="mapper-item">
+                            <label for="paramTriPitch">Roof Pitch /12:</label>
+                            <input type="text" id="paramTriPitch" class="fluent-input mapper-input" value="RoofPitch" spellcheck="false">
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="revit-controls-col">
+                      <div class="revit-inputs-box">
+                        <div class="control-row">
+                          <label for="triSolveMode" class="fluent-label">Known Variables:</label>
+                          <select id="triSolveMode" class="fluent-select">
+                            <option value="base_height" selected>Base (Run) &amp; Height (Rise) Known</option>
+                            <option value="base_angle">Base (Run) &amp; Slope Angle Known</option>
+                            <option value="hyp_angle">Hypotenuse &amp; Slope Angle Known</option>
+                          </select>
+                        </div>
+
+                        <div class="revit-test-inputs-grid" id="triTestInputs">
+                          <!-- Populated dynamically -->
+                        </div>
+
+                        <div class="revit-results-summary" id="triResultsSummary">
+                          <!-- Populated dynamically -->
+                        </div>
+                      </div>
+
+                      <div class="revit-formulas-stack" id="triFormulasList">
+                        <!-- Populated dynamically -->
+                      </div>
+                    </div>
+
+                  </div>
+                </div>
+              </div>
+
+              <!-- REGULAR POLYGON SOLVER -->
+              <div id="geomSec-polygon" class="geom-sub-section" style="display: none;">
+                <div class="fluent-card revit-solver-card">
+                  <div class="revit-solver-grid">
+                    <div class="revit-diagram-col">
+                      <div class="revit-diagram-card">
+                        <div class="diagram-title-row">
+                          <span class="diagram-title">Regular Polygon Geometry</span>
+                          <span class="diagram-badge" id="polyDiagramBadge">N-Sided Polygon</span>
+                        </div>
+                        <div class="svg-diagram-wrapper" id="polySvgWrapper">
+                          <!-- Dynamic Polygon SVG -->
+                        </div>
+                      </div>
+                      <div class="revit-param-mapper-card">
+                        <h4 class="mapper-title">Map Your Revit Parameter Names:</h4>
+                        <div class="mapper-grid">
+                          <div class="mapper-item">
+                            <label for="paramPolySides">Sides (N):</label>
+                            <input type="text" id="paramPolySides" class="fluent-input mapper-input" value="NumSides" spellcheck="false">
+                          </div>
+                          <div class="mapper-item">
+                            <label for="paramPolyRadius">Radius (R):</label>
+                            <input type="text" id="paramPolyRadius" class="fluent-input mapper-input" value="CircumRadius" spellcheck="false">
+                          </div>
+                          <div class="mapper-item">
+                            <label for="paramPolySideLen">Side Length (S):</label>
+                            <input type="text" id="paramPolySideLen" class="fluent-input mapper-input" value="SideLength" spellcheck="false">
+                          </div>
+                          <div class="mapper-item">
+                            <label for="paramPolyApothem">Apothem / Inradius (r):</label>
+                            <input type="text" id="paramPolyApothem" class="fluent-input mapper-input" value="Apothem" spellcheck="false">
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="revit-controls-col">
+                      <div class="revit-inputs-box">
+                        <div class="control-row">
+                          <label for="polySolveMode" class="fluent-label">Known Variables:</label>
+                          <select id="polySolveMode" class="fluent-select">
+                            <option value="sides_radius" selected>Sides (N) &amp; Circumscribed Radius (R) Known</option>
+                            <option value="sides_length">Sides (N) &amp; Side Length (S) Known</option>
+                          </select>
+                        </div>
+                        <div class="revit-test-inputs-grid" id="polyTestInputs"></div>
+                        <div class="revit-results-summary" id="polyResultsSummary"></div>
+                      </div>
+                      <div class="revit-formulas-stack" id="polyFormulasList"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- STAIRS & RISER GEOMETRY -->
+              <div id="geomSec-stairs" class="geom-sub-section" style="display: none;">
+                <div class="fluent-card revit-solver-card">
+                  <div class="revit-solver-grid">
+                    <div class="revit-diagram-col">
+                      <div class="revit-diagram-card">
+                        <div class="diagram-title-row">
+                          <span class="diagram-title">Stair Geometry &amp; Code Checks</span>
+                          <span class="diagram-badge">IBC / IRC 2R + T</span>
+                        </div>
+                        <div class="svg-diagram-wrapper" id="stairsSvgWrapper">
+                          <!-- Dynamic Stairs SVG -->
+                        </div>
+                      </div>
+                      <div class="revit-param-mapper-card">
+                        <h4 class="mapper-title">Map Your Revit Parameter Names:</h4>
+                        <div class="mapper-grid">
+                          <div class="mapper-item">
+                            <label for="paramStairTotalRise">Total Rise (H):</label>
+                            <input type="text" id="paramStairTotalRise" class="fluent-input mapper-input" value="TotalRise" spellcheck="false">
+                          </div>
+                          <div class="mapper-item">
+                            <label for="paramStairMaxRiser">Max Riser (Rmax):</label>
+                            <input type="text" id="paramStairMaxRiser" class="fluent-input mapper-input" value="MaxRiserHeight" spellcheck="false">
+                          </div>
+                          <div class="mapper-item">
+                            <label for="paramStairRiserCount">Riser Count (N):</label>
+                            <input type="text" id="paramStairRiserCount" class="fluent-input mapper-input" value="RiserCount" spellcheck="false">
+                          </div>
+                          <div class="mapper-item">
+                            <label for="paramStairActualRiser">Actual Riser (R):</label>
+                            <input type="text" id="paramStairActualRiser" class="fluent-input mapper-input" value="ActualRiserHeight" spellcheck="false">
+                          </div>
+                          <div class="mapper-item">
+                            <label for="paramStairTreadRun">Tread Run (T):</label>
+                            <input type="text" id="paramStairTreadRun" class="fluent-input mapper-input" value="ActualTreadDepth" spellcheck="false">
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="revit-controls-col">
+                      <div class="revit-inputs-box">
+                        <div class="revit-test-inputs-grid" id="stairsTestInputs"></div>
+                        <div class="revit-results-summary" id="stairsResultsSummary"></div>
+                      </div>
+                      <div class="revit-formulas-stack" id="stairsFormulasList"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+
+            <!-- ================================================ -->
+            <!-- TAB 2: ARRAYS & PARAMETRIC RULES                 -->
+            <!-- ================================================ -->
+            <div id="revitTab-arrays" class="revit-tab-content" style="display: none;">
+              <div class="fluent-card revit-solver-card">
+                <div class="revit-arrays-header">
+                  <h4 class="revit-card-title">Parametric Arrays &amp; Break-Proof Family Rules</h4>
+                  <p class="revit-card-desc">
+                    In Revit, arrays break when an array count evaluates to less than 2. Use these safety formulas to ensure your parametric families never break when users flex parameters to small dimensions.
+                  </p>
+                </div>
+
+                <div class="revit-solver-grid">
+                  <div class="revit-controls-col" style="flex: 1 1 340px;">
+                    <div class="revit-inputs-box">
+                      <h5 class="box-subtitle">Array Tester &amp; Parameter Mapper</h5>
+                      <div class="revit-test-inputs-grid">
+                        <div class="input-field">
+                          <label class="fluent-label">Total Length Parameter:</label>
+                          <input type="text" id="paramArrayLength" class="fluent-input mapper-input" value="Length" spellcheck="false">
+                        </div>
+                        <div class="input-field">
+                          <label class="fluent-label">Target Spacing Parameter:</label>
+                          <input type="text" id="paramArraySpacing" class="fluent-input mapper-input" value="TargetSpacing" spellcheck="false">
+                        </div>
+                        <div class="input-field">
+                          <label class="fluent-label">Edge Margin Parameter:</label>
+                          <input type="text" id="paramArrayMargin" class="fluent-input mapper-input" value="EndOffset" spellcheck="false">
+                        </div>
+                        <div class="input-field">
+                          <label class="fluent-label">Test Total Length:</label>
+                          <input type="text" id="testArrayLength" class="fluent-input" value="12' 0"">
+                        </div>
+                        <div class="input-field">
+                          <label class="fluent-label">Test Target Spacing:</label>
+                          <input type="text" id="testArraySpacing" class="fluent-input" value="16"">
+                        </div>
+                        <div class="input-field">
+                          <label class="fluent-label">Test Edge Margin:</label>
+                          <input type="text" id="testArrayMargin" class="fluent-input" value="2"">
+                        </div>
+                      </div>
+                      <div class="revit-results-summary" id="arrayResultsSummary">
+                        <!-- Populated live -->
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="revit-controls-col" style="flex: 1 1 480px;">
+                    <div class="revit-formulas-stack" id="arrayFormulasList">
+                      <!-- Dynamic safe array formulas -->
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- ================================================ -->
+            <!-- TAB 3: FORMULA TABLES & CHEAT SHEET              -->
+            <!-- ================================================ -->
+            <div id="revitTab-cheatsheet" class="revit-tab-content" style="display: none;">
+              
+              <!-- Filter & Search Toolbar -->
+              <div class="fluent-card revit-search-card">
+                <div class="revit-search-bar">
+                  <span class="search-icon">🔍</span>
+                  <input type="text" id="revitFormulaSearch" class="fluent-input revit-search-input" placeholder="Search Revit formulas (e.g., if, arc, array, round, units, clamp, trig)..." autocomplete="off" spellcheck="false">
+                  <button type="button" id="revitSearchClearBtn" class="revit-clear-btn" title="Clear Search">✕</button>
+                </div>
+
+                <div class="revit-filter-pills" role="toolbar" aria-label="Filter formulas by category">
+                  <span class="filter-caption">Category:</span>
+                  <button type="button" class="revit-filter-pill active" data-cat="all">All (28)</button>
+                  <button type="button" class="revit-filter-pill" data-cat="conditional">Conditional (IF / AND / OR)</button>
+                  <button type="button" class="revit-filter-pill" data-cat="yesno">Yes/No Parameters</button>
+                  <button type="button" class="revit-filter-pill" data-cat="units">Unit Inconsistency Fixes</button>
+                  <button type="button" class="revit-filter-pill" data-cat="rounding">Rounding &amp; Math</button>
+                  <button type="button" class="revit-filter-pill" data-cat="trig">Trigonometry</button>
+                  <button type="button" class="revit-filter-pill" data-cat="strings">Text &amp; Strings</button>
+                  <button type="button" class="revit-filter-pill" data-cat="safety">Arrays &amp; Safety</button>
+                </div>
+              </div>
+
+              <!-- Formula Cards Grid -->
+              <div class="revit-cards-grid" id="revitCardsContainer">
+                <!-- Dynamically rendered formula cards with copy buttons -->
+              </div>
+
+            </div>
+
+          </div>
+        </section>
       </main>
 
       <!-- ==================================================== -->
@@ -1260,6 +1731,6 @@
   <div id="toastNotification" class="win-toast" role="status" aria-live="polite"></div>
 
   <!-- Application Script -->
-  <script src="app.js?v=35"></script>
+  <script src="app.js?v=39"></script>
 </body>
 </html>

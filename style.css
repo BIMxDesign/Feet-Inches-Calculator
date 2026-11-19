@@ -1423,19 +1423,25 @@ body[data-theme="dark"] .chip-unit-grey {
 
 .dim-inputs-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px 20px;
   margin-bottom: 16px;
 }
 
 .dim-field-group {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dim-field-waste {
+  grid-column: 1 / -1;
+  max-width: 320px;
 }
 
 .fluent-label {
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--text-secondary);
 }
@@ -1443,12 +1449,58 @@ body[data-theme="dark"] .chip-unit-grey {
 .ft-in-inputs {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.ft-in-box {
+  display: flex;
+  align-items: center;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 34px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 0 4px 0 10px;
+  box-sizing: border-box;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.ft-in-box:focus-within {
+  border-color: var(--accent-color);
+  box-shadow: 0 0 0 2px var(--accent-light);
+}
+
+.ft-in-box .fluent-num-input {
+  flex: 1 1 0;
+  min-width: 0;
+  width: 0;
+  height: 100%;
+  padding: 0;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13.5px;
+  outline: none;
+}
+
+.ft-in-box .unit-text {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  padding-right: 4px;
+  user-select: none;
+  flex-shrink: 0;
 }
 
 .fluent-num-input, .fluent-date-input {
-  flex: 1;
-  height: 32px;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 34px;
   padding: 0 8px;
   background: var(--bg-input);
   border: 1px solid var(--border-strong);
@@ -1457,6 +1509,17 @@ body[data-theme="dark"] .chip-unit-grey {
   font-family: inherit;
   font-size: 13px;
   outline: none;
+  box-sizing: border-box;
+}
+
+.fluent-num-input::-webkit-outer-spin-button,
+.fluent-num-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.fluent-num-input[type=number] {
+  -moz-appearance: textfield;
 }
 
 .fluent-num-input:focus, .fluent-select:focus, .fluent-date-input:focus {
@@ -1471,8 +1534,13 @@ body[data-theme="dark"] .chip-unit-grey {
 }
 
 .frac-select {
-  width: 70px;
-  height: 32px;
+  flex: 0 0 68px;
+  width: 68px;
+  min-width: 68px;
+  height: 34px;
+  font-size: 12px;
+  padding: 0 6px;
+  box-sizing: border-box;
 }
 
 .takeoff-result-box {
@@ -2705,11 +2773,29 @@ body[data-theme="dark"] .fraction-row.highlighted .frac-rule {
   font-weight: 600;
 }
 
+.btn-counter-tool.has-area {
+  border-color: #0284c7;
+  color: #0284c7;
+  background: rgba(14, 165, 233, 0.12);
+  font-weight: 600;
+}
+
+#counterClearAreaBtn {
+  background: var(--bg-card);
+  color: #ef4444;
+  border-color: rgba(239, 68, 68, 0.4);
+}
+
+#counterClearAreaBtn:hover {
+  background: rgba(239, 68, 68, 0.1);
+  border-color: #ef4444;
+}
+
 .counter-tuning-bar {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: 12px;
   padding: 8px 12px;
   background: var(--bg-panel);
   border: 1px solid var(--border-subtle);
@@ -2721,7 +2807,7 @@ body[data-theme="dark"] .fraction-row.highlighted .frac-rule {
 .tuning-item {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
 .tuning-label {
@@ -2730,7 +2816,7 @@ body[data-theme="dark"] .fraction-row.highlighted .frac-rule {
 }
 
 .tuning-slider {
-  width: 90px;
+  width: 72px;
   cursor: pointer;
 }
 
@@ -2878,3 +2964,573 @@ body[data-theme="dark"] .fraction-row.highlighted .frac-rule {
   color: var(--text-secondary);
 }
 
+
+
+/* ==========================================================================
+   REVIT FORMULA & GEOMETRY SOLVER STYLES
+   ========================================================================== */
+.revit-formula-scroll {
+  padding: 12px 16px 28px 16px;
+  height: 100%;
+  overflow-y: auto;
+}
+
+.revit-hero-card {
+  max-width: 1040px;
+  margin: 0 auto 14px auto;
+  padding: 16px 20px 14px 20px;
+  border-left: 4px solid #0078d4;
+}
+
+.revit-badge-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.revit-pill-tag {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  background: rgba(0, 120, 212, 0.12);
+  color: #0078d4;
+  padding: 2px 8px;
+  border-radius: 12px;
+}
+
+.revit-version-tag {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.revit-hero-title {
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0 0 4px 0;
+}
+
+.revit-hero-desc {
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+  margin: 0 0 14px 0;
+}
+
+/* Main Nav Tabs */
+.revit-nav-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 12px;
+  overflow-x: auto;
+}
+
+.revit-nav-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 7px 14px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.revit-nav-tab:hover {
+  background: var(--bg-hover);
+  border-color: #0078d4;
+}
+
+.revit-nav-tab.active {
+  background: #0078d4;
+  color: #ffffff;
+  border-color: #0078d4;
+  box-shadow: 0 2px 6px rgba(0, 120, 212, 0.28);
+}
+
+/* Subnav Pills for Geometry Solvers */
+.revit-subnav-pills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 1040px;
+  margin: 0 auto 12px auto;
+  overflow-x: auto;
+  padding: 2px 0;
+}
+
+.revit-subpill {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 20px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 12px;
+  cursor: pointer;
+  transition: all 0.12s ease;
+  white-space: nowrap;
+}
+
+.revit-subpill:hover {
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+.revit-subpill.active {
+  background: var(--accent-light);
+  color: var(--accent-color);
+  border-color: var(--accent-color);
+  font-weight: 700;
+}
+
+/* Solver Card & Grid */
+.revit-solver-card {
+  max-width: 1040px;
+  margin: 0 auto 16px auto;
+  padding: 16px 20px;
+}
+
+.revit-solver-grid {
+  display: grid;
+  grid-template-columns: minmax(320px, 420px) minmax(320px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+@media (max-width: 820px) {
+  .revit-solver-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Diagram Card */
+.revit-diagram-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  margin-bottom: 12px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+}
+
+.diagram-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.diagram-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.diagram-badge {
+  font-size: 10.5px;
+  background: var(--accent-light);
+  color: var(--accent-color);
+  padding: 2px 6px;
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+.svg-diagram-wrapper {
+  width: 100%;
+  height: 200px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-card);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+}
+
+.svg-diagram-wrapper svg {
+  width: 100%;
+  height: 100%;
+}
+
+.diagram-legend {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-subtle);
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.legend-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.dot-chord { background: #0284c7; }
+.dot-rise { background: #f59e0b; }
+.dot-radius { background: #10b981; }
+.dot-arc { background: #8b5cf6; }
+
+/* Parameter Mapper Box */
+.revit-param-mapper-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+}
+
+.mapper-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0 0 2px 0;
+}
+
+.mapper-desc {
+  font-size: 11px;
+  color: var(--text-secondary);
+  margin: 0 0 10px 0;
+  line-height: 1.35;
+}
+
+.mapper-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+}
+
+.mapper-item label {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 2px;
+}
+
+.mapper-input {
+  height: 28px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  font-family: Consolas, 'SF Mono', monospace !important;
+  color: #0078d4 !important;
+}
+
+/* Controls Column */
+.revit-inputs-box {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  margin-bottom: 14px;
+}
+
+.revit-test-inputs-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.revit-results-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.result-chip {
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 4px 10px;
+  font-size: 11.5px;
+  display: flex;
+  gap: 5px;
+  align-items: baseline;
+}
+
+.result-chip-label {
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.result-chip-val {
+  font-weight: 700;
+  color: #0078d4;
+  font-family: Consolas, 'SF Mono', monospace;
+}
+
+/* Formula Stack & Cards */
+.revit-formulas-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.formula-card-item {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  transition: all 0.15s ease;
+  position: relative;
+}
+
+.formula-card-item:hover {
+  border-color: #0078d4;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.formula-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.formula-param-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.param-type-badge {
+  font-size: 10px;
+  font-weight: 600;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  padding: 1px 6px;
+  border-radius: 4px;
+  color: var(--text-secondary);
+}
+
+.formula-code-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+  margin: 6px 0;
+}
+
+.formula-code-text {
+  font-family: 'Cascadia Code', Consolas, 'SF Mono', monospace;
+  font-size: 12.5px;
+  color: #0284c7;
+  font-weight: 600;
+  word-break: break-all;
+  user-select: all;
+}
+
+body.dark-theme .formula-code-text {
+  color: #38bdf8;
+}
+
+.btn-copy-formula {
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 10px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  transition: all 0.12s ease;
+}
+
+.btn-copy-formula:hover {
+  background: #0078d4;
+  color: #ffffff;
+  border-color: #0078d4;
+}
+
+.formula-note {
+  font-size: 11px;
+  color: var(--text-secondary);
+  line-height: 1.35;
+  margin: 0;
+}
+
+/* Cheat Sheet Cards Grid & Search */
+.revit-search-card {
+  max-width: 1040px;
+  margin: 0 auto 14px auto;
+  padding: 14px 18px;
+}
+
+.revit-search-bar {
+  display: flex;
+  align-items: center;
+  position: relative;
+  margin-bottom: 12px;
+}
+
+.revit-search-input {
+  width: 100%;
+  padding-left: 36px;
+  padding-right: 36px;
+  height: 38px;
+  font-size: 13.5px;
+}
+
+.revit-search-bar .search-icon {
+  position: absolute;
+  left: 12px;
+  pointer-events: none;
+  font-size: 14px;
+}
+
+.revit-clear-btn {
+  position: absolute;
+  right: 10px;
+  background: transparent;
+  border: none;
+  font-size: 13px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.revit-filter-pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.revit-filter-pill {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  padding: 4px 10px;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.revit-filter-pill:hover {
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+.revit-filter-pill.active {
+  background: #0078d4;
+  color: #ffffff;
+  border-color: #0078d4;
+}
+
+.revit-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 14px;
+  max-width: 1040px;
+  margin: 0 auto;
+}
+
+.cheat-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: all 0.15s ease;
+}
+
+.cheat-card:hover {
+  border-color: #0078d4;
+  transform: translateY(-1px);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.05);
+}
+
+.cheat-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cheat-card-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.cheat-cat-pill {
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.cheat-desc {
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+  margin: 0;
+}
+
+.cheat-example {
+  background: rgba(16, 185, 129, 0.08);
+  border-left: 3px solid #10b981;
+  padding: 6px 10px;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  font-size: 11.5px;
+  color: var(--text-primary);
+  margin-top: auto;
+}
+
+.cheat-example strong {
+  color: #059669;
+}
+
+body.dark-theme .cheat-example strong {
+  color: #34d399;
+}
+
+.cheat-rule {
+  font-size: 11px;
+  color: var(--text-secondary);
+  font-style: italic;
+  margin: 0;
+}

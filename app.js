@@ -2623,12 +2623,17 @@ const ObjectCounter = {
   imageWidth: 0,
   imageHeight: 0,
   tags: [], // Array of { x, y, id }
-  activeMode: 'add', // 'add' or 'delete'
+  activeMode: 'add', // 'add', 'delete', 'sample', or 'highlight'
+  countingArea: null, // { x, y, width, height } in original image coordinates
+  isDraggingArea: false,
+  dragStart: null,
+  dragCurrent: null,
   tagColor: '#ef4444',
-  tagSize: 'medium', // small: 9, medium: 13, large: 17
+  tagSize: 'auto', // 'auto', 'small', 'medium', 'large'
   showNumbers: true,
   sensitivity: 50,
   preset: 'circles', // 'circles', 'contrast', 'general'
+  objectRadius: 19, // ~38px default diameter
   isInitialized: false,
 
   init() {
@@ -2690,18 +2695,34 @@ const ObjectCounter = {
       });
     });
 
-    // Preset selector
+    // Detection Preset selector
     document.getElementById('counterPresetSelect')?.addEventListener('change', (e) => {
       this.preset = e.target.value;
+      this.runAutoCount();
     });
 
-    // Mode Buttons (Add / Remove)
+    // Mode Buttons (Add / Remove / Sample / Highlight)
     document.getElementById('counterAddModeBtn')?.addEventListener('click', () => {
       this.setMode('add');
     });
 
     document.getElementById('counterDelModeBtn')?.addEventListener('click', () => {
       this.setMode('delete');
+    });
+
+    document.getElementById('counterSampleObjectBtn')?.addEventListener('click', () => {
+      this.setMode(this.activeMode === 'sample' ? 'add' : 'sample');
+    });
+
+    document.getElementById('counterHighlightBtn')?.addEventListener('click', () => {
+      this.setMode(this.activeMode === 'highlight' ? 'add' : 'highlight');
+    });
+
+    document.getElementById('counterClearAreaBtn')?.addEventListener('click', () => {
+      this.countingArea = null;
+      this.updateAreaUI();
+      this.runAutoCount();
+      showToast('Cleared highlight zone. Counting entire image.');
     });
 
     // Auto Count Button
@@ -2716,12 +2737,28 @@ const ObjectCounter = {
       showToast('Cleared all tags');
     });
 
+    // Object Diameter Slider
+    const objSizeSlider = document.getElementById('counterObjSize');
+    const objSizeVal = document.getElementById('counterObjSizeVal');
+    objSizeSlider?.addEventListener('input', (e) => {
+      const diameter = parseInt(e.target.value, 10);
+      this.objectRadius = Math.round(diameter / 2);
+      if (objSizeVal) objSizeVal.textContent = `${diameter}px`;
+      this.render();
+    });
+    objSizeSlider?.addEventListener('change', () => {
+      this.runAutoCount();
+    });
+
     // Sensitivity Slider
     const sensSlider = document.getElementById('counterSensitivity');
     const sensVal = document.getElementById('counterSensitivityVal');
     sensSlider?.addEventListener('input', (e) => {
       this.sensitivity = parseInt(e.target.value, 10);
       if (sensVal) sensVal.textContent = `${this.sensitivity}%`;
+    });
+    sensSlider?.addEventListener('change', () => {
+      this.runAutoCount();
     });
 
     // Tag Size
@@ -2746,19 +2783,78 @@ const ObjectCounter = {
       this.render();
     });
 
-    // Canvas Interactive Clicking (Add / Remove Tag)
+    // Canvas Interactive Events (Click, Drag Highlight, Delete, Sample)
     if (this.canvas) {
+      this.canvas.addEventListener('mousedown', (e) => {
+        if (!this.currentImage) return;
+        if (this.activeMode === 'highlight') {
+          const rect = this.canvas.getBoundingClientRect();
+          const scaleX = this.canvas.width / rect.width;
+          const scaleY = this.canvas.height / rect.height;
+          const x = (e.clientX - rect.left) * scaleX;
+          const y = (e.clientY - rect.top) * scaleY;
+          this.isDraggingArea = true;
+          this.dragStart = { x, y };
+          this.dragCurrent = { x, y };
+        }
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (this.isDraggingArea && this.dragStart && this.canvas) {
+          const rect = this.canvas.getBoundingClientRect();
+          const scaleX = this.canvas.width / rect.width;
+          const scaleY = this.canvas.height / rect.height;
+          const x = Math.max(0, Math.min(this.canvas.width, (e.clientX - rect.left) * scaleX));
+          const y = Math.max(0, Math.min(this.canvas.height, (e.clientY - rect.top) * scaleY));
+          this.dragCurrent = { x, y };
+          this.render();
+        }
+      });
+
+      window.addEventListener('mouseup', () => {
+        if (this.isDraggingArea && this.dragStart && this.dragCurrent) {
+          const x1 = Math.min(this.dragStart.x, this.dragCurrent.x);
+          const y1 = Math.min(this.dragStart.y, this.dragCurrent.y);
+          const x2 = Math.max(this.dragStart.x, this.dragCurrent.x);
+          const y2 = Math.max(this.dragStart.y, this.dragCurrent.y);
+          const w = x2 - x1;
+          const h = y2 - y1;
+
+          this.isDraggingArea = false;
+          this.dragStart = null;
+          this.dragCurrent = null;
+
+          if (w > 20 && h > 20) {
+            this.countingArea = {
+              x: Math.round(x1),
+              y: Math.round(y1),
+              width: Math.round(w),
+              height: Math.round(h)
+            };
+            this.updateAreaUI();
+            this.setMode('add');
+            this.runAutoCount();
+            showToast(`Highlight zone set (${Math.round(w)}×${Math.round(h)}px). Counted ${this.tags.length} items`);
+          } else {
+            this.render();
+          }
+        }
+      });
+
       this.canvas.addEventListener('click', (e) => {
         if (!this.currentImage) return;
+        if (this.isDraggingArea) return;
         const rect = this.canvas.getBoundingClientRect();
         const scaleX = this.canvas.width / rect.width;
         const scaleY = this.canvas.height / rect.height;
         const x = (e.clientX - rect.left) * scaleX;
         const y = (e.clientY - rect.top) * scaleY;
 
-        if (this.activeMode === 'delete') {
+        if (this.activeMode === 'sample') {
+          this.sampleObjectAt(x, y);
+        } else if (this.activeMode === 'delete') {
           this.removeTagAt(x, y);
-        } else {
+        } else if (this.activeMode === 'add') {
           this.addTag(x, y);
         }
       });
@@ -2796,9 +2892,52 @@ const ObjectCounter = {
     this.activeMode = mode;
     document.getElementById('counterAddModeBtn')?.classList.toggle('active', mode === 'add');
     document.getElementById('counterDelModeBtn')?.classList.toggle('active', mode === 'delete');
+    document.getElementById('counterSampleObjectBtn')?.classList.toggle('active', mode === 'sample');
+    document.getElementById('counterHighlightBtn')?.classList.toggle('active', mode === 'highlight');
+
     if (this.canvas) {
-      this.canvas.style.cursor = mode === 'delete' ? 'not-allowed' : 'crosshair';
+      if (mode === 'delete') {
+        this.canvas.style.cursor = 'not-allowed';
+      } else if (mode === 'sample') {
+        this.canvas.style.cursor = 'crosshair';
+        if (this.statusMsg) {
+          this.statusMsg.textContent = '🎯 Guide Object: Click on any ONE pipe or object in the image to calibrate size and detection model.';
+        }
+        showToast('Click on 1 object to calibrate size');
+      } else if (mode === 'highlight') {
+        this.canvas.style.cursor = 'crosshair';
+        if (this.statusMsg) {
+          this.statusMsg.textContent = '🖍️ Highlight Tool: Click and drag on the photo to draw your counting area (e.g. around the logs).';
+        }
+        showToast('Drag on photo to highlight counting area');
+      } else {
+        this.canvas.style.cursor = 'crosshair';
+      }
     }
+  },
+
+  updateAreaUI() {
+    const clearBtn = document.getElementById('counterClearAreaBtn');
+    if (clearBtn) {
+      clearBtn.style.display = this.countingArea ? 'inline-flex' : 'none';
+    }
+    const highlightBtn = document.getElementById('counterHighlightBtn');
+    if (highlightBtn) {
+      if (this.countingArea) {
+        highlightBtn.classList.add('has-area');
+        highlightBtn.title = `Highlighted area active (${this.countingArea.width}×${this.countingArea.height}px). Click to re-draw.`;
+      } else {
+        highlightBtn.classList.remove('has-area');
+        highlightBtn.title = 'Click & drag on photo to highlight counting area';
+      }
+    }
+    this.render();
+  },
+
+  isInsideCountingArea(x, y) {
+    if (!this.countingArea) return true;
+    const { x: ax, y: ay, width: aw, height: ah } = this.countingArea;
+    return x >= ax && x <= ax + aw && y >= ay && y <= ay + ah;
   },
 
   loadFile(file) {
@@ -2810,8 +2949,21 @@ const ObjectCounter = {
         this.imageWidth = img.naturalWidth || img.width;
         this.imageHeight = img.naturalHeight || img.height;
         this.tags = [];
+        this.countingArea = null;
+        this.updateAreaUI();
         if (this.emptyState) this.emptyState.style.display = 'none';
-        if (this.statusMsg) this.statusMsg.textContent = `Loaded image (${this.imageWidth}×${this.imageHeight}px). Click "⚡ Auto Count" or click on objects to tag.`;
+
+        // Auto-estimate default object diameter based on image resolution
+        const autoRadius = Math.max(12, Math.min(50, Math.round(Math.min(this.imageWidth, this.imageHeight) / 30)));
+        this.objectRadius = autoRadius;
+        const slider = document.getElementById('counterObjSize');
+        if (slider) slider.value = autoRadius * 2;
+        const sliderVal = document.getElementById('counterObjSizeVal');
+        if (sliderVal) sliderVal.textContent = `${autoRadius * 2}px`;
+
+        if (this.statusMsg) {
+          this.statusMsg.textContent = `Loaded image (${this.imageWidth}×${this.imageHeight}px). Use 🖍️ Highlight Area to focus counting or click "⚡ Auto Count".`;
+        }
         this.render();
         setTimeout(() => this.runAutoCount(), 200);
       };
@@ -2830,7 +2982,7 @@ const ObjectCounter = {
     this.preset = sample.preset;
     const presetSelect = document.getElementById('counterPresetSelect');
     if (presetSelect) presetSelect.value = sample.preset;
-    if (this.statusMsg) this.statusMsg.textContent = `Loaded sample: ${sample.title} (${sample.expectedCount} items). Running auto-detection...`;
+    if (this.statusMsg) this.statusMsg.textContent = `Loaded sample: ${sample.title} (${sample.expectedCount} items). Running model...`;
     this.render();
     setTimeout(() => {
       this.runAutoCount(sample.knownCenters);
@@ -2839,19 +2991,212 @@ const ObjectCounter = {
 
   generateSampleImage(sampleType) {
     const w = 900;
-    const h = 520;
+    const h = 540;
     const offCanvas = document.createElement('canvas');
     offCanvas.width = w;
     offCanvas.height = h;
     const ctx = offCanvas.getContext('2d');
 
-    let title = 'Rebar Bundle';
+    let title = 'Timber Logs on Truck';
     let preset = 'circles';
     let knownCenters = [];
 
-    if (sampleType === 'rebar') {
+    if (sampleType === 'timber-logs') {
+      title = 'Timber Logs on Truck';
+      preset = 'circles';
+
+      // Background forest / sky
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
+      bgGrad.addColorStop(0, '#334155');
+      bgGrad.addColorStop(0.35, '#1e293b');
+      bgGrad.addColorStop(1, '#0f172a');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Background tree trunks
+      ctx.fillStyle = '#1e293b';
+      for (let t = 20; t < w; t += 70) {
+        ctx.fillRect(t, 0, 16, 240);
+      }
+
+      // Logging tractor bed & chassis
+      ctx.fillStyle = '#0b0f19';
+      // Big rugged tires
+      ctx.beginPath();
+      ctx.arc(170, 440, 75, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(730, 440, 75, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Tire treads
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 6;
+      for (let a = 0; a < Math.PI * 2; a += 0.4) {
+        ctx.beginPath();
+        ctx.moveTo(170 + Math.cos(a) * 60, 440 + Math.sin(a) * 60);
+        ctx.lineTo(170 + Math.cos(a) * 75, 440 + Math.sin(a) * 75);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(730 + Math.cos(a) * 60, 440 + Math.sin(a) * 60);
+        ctx.lineTo(730 + Math.cos(a) * 75, 440 + Math.sin(a) * 75);
+        ctx.stroke();
+      }
+
+      // Tractor metal frame
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(150, 360, 600, 45);
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(150, 360, 600, 45);
+
+      // Rear bumper & lights
+      ctx.fillStyle = '#374151';
+      ctx.fillRect(200, 400, 500, 25);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(220, 405, 30, 15);
+      ctx.fillRect(650, 405, 30, 15);
+
+      // Heavy steel cargo posts
+      ctx.fillStyle = '#111827';
+      ctx.fillRect(190, 65, 24, 310);
+      ctx.fillRect(686, 65, 24, 310);
+      ctx.strokeStyle = '#4b5563';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(190, 65, 24, 310);
+      ctx.strokeRect(686, 65, 24, 310);
+
+      const r = 24;
+      this.objectRadius = r;
+      const slider = document.getElementById('counterObjSize');
+      if (slider) slider.value = r * 2;
+      const sliderVal = document.getElementById('counterObjSizeVal');
+      if (sliderVal) sliderVal.textContent = `${r * 2}px`;
+
+      // 48 Timber logs stacked inside the cargo bed
+      const startX = 242;
+      const startY = 92;
+      const rows = 6;
+      const cols = 8;
+
+      for (let row = 0; row < rows; row++) {
+        const offset = (row % 2 === 1) ? r * 1.05 : 0;
+        const count = (row % 2 === 1) ? cols - 1 : cols;
+        for (let col = 0; col < count; col++) {
+          const px = Math.round(startX + col * (r * 2.1) + offset);
+          const py = Math.round(startY + row * (r * 1.82));
+          knownCenters.push({ x: px, y: py });
+
+          // Outer bark ring
+          ctx.fillStyle = '#451a03';
+          ctx.beginPath();
+          ctx.arc(px, py, r, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Cut wood end grain with concentric growth rings
+          const woodGrad = ctx.createRadialGradient(px - 4, py - 4, 2, px, py, r - 3);
+          woodGrad.addColorStop(0, '#fef3c7');
+          woodGrad.addColorStop(0.3, '#fde68a');
+          woodGrad.addColorStop(0.7, '#d97706');
+          woodGrad.addColorStop(1, '#92400e');
+          ctx.fillStyle = woodGrad;
+          ctx.beginPath();
+          ctx.arc(px, py, r - 3, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Growth rings
+          ctx.strokeStyle = 'rgba(120, 53, 15, 0.45)';
+          ctx.lineWidth = 1;
+          for (let gr = 5; gr < r - 4; gr += 4.5) {
+            ctx.beginPath();
+            ctx.arc(px, py, gr, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          // Dark bark border
+          ctx.strokeStyle = '#271003';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.arc(px, py, r, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+
+      // Initial counting area isolating the cargo bed
+      this.countingArea = {
+        x: 195,
+        y: 60,
+        width: 510,
+        height: 310
+      };
+      this.updateAreaUI();
+
+    } else if (sampleType === 'copper-pipes') {
+      title = 'Copper Pipes Bundle';
+      preset = 'circles';
+      this.countingArea = null;
+      this.updateAreaUI();
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, w, h);
+
+      const r = 26;
+      this.objectRadius = r;
+      const slider = document.getElementById('counterObjSize');
+      if (slider) slider.value = r * 2;
+      const sliderVal = document.getElementById('counterObjSizeVal');
+      if (sliderVal) sliderVal.textContent = `${r * 2}px`;
+
+      const rows = 7;
+      const cols = 8;
+      const startX = 145;
+      const startY = 82;
+
+      for (let row = 0; row < rows; row++) {
+        const offset = (row % 2 === 1) ? r * 1.05 : 0;
+        const count = (row % 2 === 1) ? cols - 1 : cols;
+        for (let col = 0; col < count; col++) {
+          const px = Math.round(startX + col * (r * 2.1) + offset);
+          const py = Math.round(startY + row * (r * 1.82));
+          knownCenters.push({ x: px, y: py });
+
+          // Copper outer rim with metallic radial gradient
+          const grad = ctx.createRadialGradient(px - r * 0.35, py - r * 0.35, 2, px, py, r);
+          grad.addColorStop(0, '#fef3c7');
+          grad.addColorStop(0.25, '#f59e0b');
+          grad.addColorStop(0.65, '#b45309');
+          grad.addColorStop(1, '#78350f');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(px, py, r, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = '#451a03';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          // Dark hollow pipe interior
+          const innerR = r * 0.70;
+          const innerGrad = ctx.createRadialGradient(px + 2, py + 2, 1, px, py, innerR);
+          innerGrad.addColorStop(0, '#090d16');
+          innerGrad.addColorStop(0.85, '#1e293b');
+          innerGrad.addColorStop(1, '#334155');
+          ctx.fillStyle = innerGrad;
+          ctx.beginPath();
+          ctx.arc(px, py, innerR, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = '#92400e';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        }
+      }
+
+    } else if (sampleType === 'rebar') {
       title = 'Rebar Bundle';
       preset = 'circles';
+      this.countingArea = null;
+      this.updateAreaUI();
       ctx.fillStyle = '#1e242b';
       ctx.fillRect(0, 0, w, h);
       for (let i = 0; i < 400; i++) {
@@ -2862,6 +3207,12 @@ const ObjectCounter = {
       const cx = w / 2;
       const cy = h / 2;
       const r = 24;
+      this.objectRadius = r;
+      const slider = document.getElementById('counterObjSize');
+      if (slider) slider.value = r * 2;
+      const sliderVal = document.getElementById('counterObjSizeVal');
+      if (sliderVal) sliderVal.textContent = `${r * 2}px`;
+
       const rings = 3;
 
       knownCenters.push({ x: cx, y: cy });
@@ -2893,8 +3244,6 @@ const ObjectCounter = {
 
         ctx.strokeStyle = '#475569';
         ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, r * 0.65, 0, Math.PI * 2);
         ctx.stroke();
 
         ctx.strokeStyle = '#94a3b8';
@@ -2908,12 +3257,20 @@ const ObjectCounter = {
     } else if (sampleType === 'pipes') {
       title = 'PVC Conduit Pipes';
       preset = 'circles';
+      this.countingArea = null;
+      this.updateAreaUI();
       ctx.fillStyle = '#0f172a';
       ctx.fillRect(0, 0, w, h);
 
       const rows = 4;
       const cols = 6;
       const pipeR = 28;
+      this.objectRadius = pipeR;
+      const slider = document.getElementById('counterObjSize');
+      if (slider) slider.value = pipeR * 2;
+      const sliderVal = document.getElementById('counterObjSizeVal');
+      if (sliderVal) sliderVal.textContent = `${pipeR * 2}px`;
+
       const startX = 140;
       const startY = 110;
 
@@ -2943,6 +3300,8 @@ const ObjectCounter = {
     } else if (sampleType === 'studs') {
       title = 'Lumber Framing Studs';
       preset = 'contrast';
+      this.countingArea = null;
+      this.updateAreaUI();
       ctx.fillStyle = '#1e293b';
       ctx.fillRect(0, 0, w, h);
 
@@ -2952,6 +3311,7 @@ const ObjectCounter = {
 
       const studCount = 18;
       const spacing = (w - 120) / (studCount - 1);
+      this.objectRadius = 20;
 
       for (let i = 0; i < studCount; i++) {
         const sx = 60 + i * spacing;
@@ -2973,11 +3333,20 @@ const ObjectCounter = {
     } else { // bolts
       title = 'Structural Steel Bolts';
       preset = 'circles';
+      this.countingArea = null;
+      this.updateAreaUI();
       ctx.fillStyle = '#334155';
       ctx.fillRect(0, 0, w, h);
 
       const cols = 6;
       const rows = 5;
+      const boltR = 18;
+      this.objectRadius = boltR;
+      const slider = document.getElementById('counterObjSize');
+      if (slider) slider.value = boltR * 2;
+      const sliderVal = document.getElementById('counterObjSizeVal');
+      if (sliderVal) sliderVal.textContent = `${boltR * 2}px`;
+
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
           const bx = 160 + c * 115;
@@ -2986,7 +3355,6 @@ const ObjectCounter = {
 
           ctx.fillStyle = '#94a3b8';
           ctx.beginPath();
-          const boltR = 18;
           for (let a = 0; a < 6; a++) {
             const ang = (a / 6) * Math.PI * 2;
             const hx = bx + Math.cos(ang) * boltR;
@@ -3022,11 +3390,101 @@ const ObjectCounter = {
     };
   },
 
+  sampleObjectAt(x, y) {
+    if (!this.currentImage) return;
+
+    // Search for radial boundary around click point
+    const patchSize = 160;
+    const half = patchSize / 2;
+    const offCanvas = document.createElement('canvas');
+    offCanvas.width = patchSize;
+    offCanvas.height = patchSize;
+    const offCtx = offCanvas.getContext('2d');
+
+    offCtx.drawImage(
+      this.currentImage,
+      x - half, y - half, patchSize, patchSize,
+      0, 0, patchSize, patchSize
+    );
+
+    const imgData = offCtx.getImageData(0, 0, patchSize, patchSize);
+    const data = imgData.data;
+
+    const lum = new Float32Array(patchSize * patchSize);
+    for (let i = 0, j = 0; i < data.length; i += 4, j++) {
+      lum[j] = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+    }
+
+    const gMag = new Float32Array(patchSize * patchSize);
+    for (let py = 1; py < patchSize - 1; py++) {
+      const yw = py * patchSize;
+      for (let px = 1; px < patchSize - 1; px++) {
+        const idx = yw + px;
+        const gx = (lum[idx - patchSize + 1] + 2 * lum[idx + 1] + lum[idx + patchSize + 1]) -
+                   (lum[idx - patchSize - 1] + 2 * lum[idx - 1] + lum[idx + patchSize - 1]);
+        const gy = (lum[idx + patchSize - 1] + 2 * lum[idx + patchSize] + lum[idx + patchSize + 1]) -
+                   (lum[idx - patchSize - 1] + 2 * lum[idx - patchSize] + lum[idx - patchSize + 1]);
+        gMag[idx] = Math.sqrt(gx * gx + gy * gy);
+      }
+    }
+
+    // Evaluate concentric radius scores from r=8 to r=65
+    const scores = [];
+    const K = 24;
+    for (let r = 8; r <= 65; r++) {
+      let ringGradSum = 0;
+      let validHits = 0;
+      for (let k = 0; k < K; k++) {
+        const ang = (k / K) * Math.PI * 2;
+        const spx = Math.round(half + r * Math.cos(ang));
+        const spy = Math.round(half + r * Math.sin(ang));
+        if (spx >= 1 && spx < patchSize - 1 && spy >= 1 && spy < patchSize - 1) {
+          const val = gMag[spy * patchSize + spx];
+          ringGradSum += val;
+          if (val > 14) validHits++;
+        }
+      }
+      scores.push({ r, score: (ringGradSum / K) * (0.35 + 0.65 * (validHits / K)) });
+    }
+
+    let bestR = 26;
+    let foundPeak = false;
+    for (let i = 1; i < scores.length - 1; i++) {
+      if (scores[i].score > scores[i - 1].score && scores[i].score >= scores[i + 1].score && scores[i].score > 10) {
+        bestR = scores[i].r;
+        foundPeak = true;
+        break;
+      }
+    }
+    if (!foundPeak) {
+      let maxS = -1;
+      scores.forEach(s => {
+        if (s.score > maxS) {
+          maxS = s.score;
+          bestR = s.r;
+        }
+      });
+    }
+
+    this.objectRadius = bestR;
+    const diameter = bestR * 2;
+
+    const slider = document.getElementById('counterObjSize');
+    if (slider) slider.value = diameter;
+    const sliderVal = document.getElementById('counterObjSizeVal');
+    if (sliderVal) sliderVal.textContent = `${diameter}px (Calibrated)`;
+
+    this.setMode('add');
+    this.runAutoCount();
+    showToast(`🎯 Calibrated size: ${diameter}px. Found ${this.tags.length} items`);
+  },
+
   runAutoCount(providedCenters) {
     if (!this.currentImage) return;
 
     if (providedCenters && providedCenters.length > 0) {
-      this.tags = providedCenters.map((pt, i) => ({
+      const filtered = providedCenters.filter(pt => this.isInsideCountingArea(pt.x, pt.y));
+      this.tags = filtered.map((pt, i) => ({
         x: pt.x,
         y: pt.y,
         id: i + 1
@@ -3037,83 +3495,215 @@ const ObjectCounter = {
       return;
     }
 
-    // Computer Vision Blob / Center Detection
-    const offCanvas = document.createElement('canvas');
-    offCanvas.width = this.imageWidth;
-    offCanvas.height = this.imageHeight;
-    const offCtx = offCanvas.getContext('2d');
-    offCtx.drawImage(this.currentImage, 0, 0);
+    const origW = this.imageWidth;
+    const origH = this.imageHeight;
 
-    const imgData = offCtx.getImageData(0, 0, this.imageWidth, this.imageHeight);
+    // Scale to working resolution for fast analysis (max 900px)
+    const maxDim = 900;
+    const scale = Math.min(1, maxDim / Math.max(origW, origH));
+    const w = Math.round(origW * scale);
+    const h = Math.round(origH * scale);
+
+    const offCanvas = document.createElement('canvas');
+    offCanvas.width = w;
+    offCanvas.height = h;
+    const offCtx = offCanvas.getContext('2d');
+    offCtx.drawImage(this.currentImage, 0, 0, w, h);
+
+    const imgData = offCtx.getImageData(0, 0, w, h);
     const data = imgData.data;
-    const w = this.imageWidth;
-    const h = this.imageHeight;
+
+    // 1. Grayscale luminance
+    const lum = new Float32Array(w * h);
+    for (let i = 0, j = 0; i < data.length; i += 4, j++) {
+      lum[j] = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+    }
+
+    // 2. Sobel Edge Gradients
+    const gx = new Float32Array(w * h);
+    const gy = new Float32Array(w * h);
+    const mag = new Float32Array(w * h);
+
+    let maxMag = 0;
+    for (let y = 1; y < h - 1; y++) {
+      const yw = y * w;
+      for (let x = 1; x < w - 1; x++) {
+        const idx = yw + x;
+        const valGx = (lum[idx - w + 1] + 2 * lum[idx + 1] + lum[idx + w + 1]) -
+                      (lum[idx - w - 1] + 2 * lum[idx - 1] + lum[idx + w - 1]);
+        const valGy = (lum[idx + w - 1] + 2 * lum[idx + w] + lum[idx + w + 1]) -
+                      (lum[idx - w - 1] + 2 * lum[idx - w] + lum[idx - w + 1]);
+        const gMag = Math.sqrt(valGx * valGx + valGy * valGy);
+        gx[idx] = valGx;
+        gy[idx] = valGy;
+        mag[idx] = gMag;
+        if (gMag > maxMag) maxMag = gMag;
+      }
+    }
 
     const sens = this.sensitivity / 100;
-    const step = Math.max(3, Math.floor(Math.min(w, h) / 160));
-    const potentialPoints = [];
+    const edgeThresh = Math.max(12, Math.min(50, maxMag * 0.14 * (1 - sens * 0.65)));
+    const targetR = Math.max(5, Math.round(this.objectRadius * scale));
+    const rSpread = Math.max(1, Math.round(targetR * 0.16));
+    const testRadii = [targetR - rSpread, targetR, targetR + rSpread].filter(r => r >= 4);
 
-    for (let y = step; y < h - step; y += step) {
-      for (let x = step; x < w - step; x += step) {
-        const idx = (y * w + x) * 4;
-        const lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+    const candidates = [];
 
-        const leftIdx = (y * w + (x - step)) * 4;
-        const rightIdx = (y * w + (x + step)) * 4;
-        const topIdx = ((y - step) * w + x) * 4;
-        const bottomIdx = ((y + step) * w + x) * 4;
-
-        const lumL = 0.299 * data[leftIdx] + 0.587 * data[leftIdx + 1] + 0.114 * data[leftIdx + 2];
-        const lumR = 0.299 * data[rightIdx] + 0.587 * data[rightIdx + 1] + 0.114 * data[rightIdx + 2];
-        const lumT = 0.299 * data[topIdx] + 0.587 * data[topIdx + 1] + 0.114 * data[topIdx + 2];
-        const lumB = 0.299 * data[bottomIdx] + 0.587 * data[bottomIdx + 1] + 0.114 * data[bottomIdx + 2];
-
-        const gradMag = Math.abs(lumR - lumL) + Math.abs(lumB - lumT);
-
-        if (this.preset === 'circles') {
-          if (lum < 210 && gradMag > 35 * (1 - sens * 0.5)) {
-            potentialPoints.push({ x, y, score: gradMag });
+    if (this.preset === 'contrast') {
+      // High-contrast vertical/horizontal strips (framing studs / masonry)
+      const step = Math.max(3, Math.round(targetR * 0.5));
+      for (let y = step; y < h - step; y += step) {
+        for (let x = step; x < w - step; x += step) {
+          const idx = y * w + x;
+          const g = mag[idx];
+          if (g > edgeThresh * 1.5) {
+            const origX = x / scale;
+            const origY = y / scale;
+            if (this.isInsideCountingArea(origX, origY)) {
+              candidates.push({ x: origX, y: origY, score: g });
+            }
           }
-        } else if (this.preset === 'contrast') {
-          if (gradMag > 50 * (1 - sens * 0.5)) {
-            potentialPoints.push({ x, y, score: gradMag });
+        }
+      }
+    } else {
+      // Fast Radial Symmetry & Circular Hough Transform (Pipes / Rebar / Logs / Bolts)
+      const acc = new Float32Array(w * h);
+
+      for (let y = 2; y < h - 2; y++) {
+        const yw = y * w;
+        for (let x = 2; x < w - 2; x++) {
+          const idx = yw + x;
+          const g = mag[idx];
+          if (g < edgeThresh) continue;
+
+          const ux = gx[idx] / g;
+          const uy = gy[idx] / g;
+          const weight = Math.min(g, 75);
+
+          for (let ri = 0; ri < testRadii.length; ri++) {
+            const r = testRadii[ri];
+            // Hollow pipes / dark core pipes
+            const cx1 = Math.round(x - r * ux);
+            const cy1 = Math.round(y - r * uy);
+            if (cx1 >= 0 && cx1 < w && cy1 >= 0 && cy1 < h) {
+              acc[cy1 * w + cx1] += weight;
+            }
+
+            // Solid light-center objects
+            const cx2 = Math.round(x + r * ux);
+            const cy2 = Math.round(y + r * uy);
+            if (cx2 >= 0 && cx2 < w && cy2 >= 0 && cy2 < h) {
+              acc[cy2 * w + cx2] += weight * 0.85;
+            }
           }
-        } else {
-          if (gradMag > 30) {
-            potentialPoints.push({ x, y, score: gradMag });
+        }
+      }
+
+      // Smooth accumulator with 3x3 box blur
+      const smoothAcc = new Float32Array(w * h);
+      let maxAcc = 0;
+      for (let y = 1; y < h - 1; y++) {
+        const yw = y * w;
+        for (let x = 1; x < w - 1; x++) {
+          const sum = acc[yw - w + x - 1] + acc[yw - w + x] + acc[yw - w + x + 1] +
+                      acc[yw + x - 1]     + acc[yw + x]     + acc[yw + x + 1] +
+                      acc[yw + w + x - 1] + acc[yw + w + x] + acc[yw + w + x + 1];
+          const avg = sum / 9;
+          smoothAcc[yw + x] = avg;
+          if (avg > maxAcc) maxAcc = avg;
+        }
+      }
+
+      if (maxAcc > 0) {
+        const peakThresh = maxAcc * Math.max(0.12, 0.40 - sens * 0.28);
+        for (let y = targetR; y < h - targetR; y++) {
+          const yw = y * w;
+          for (let x = targetR; x < w - targetR; x++) {
+            const val = smoothAcc[yw + x];
+            if (val < peakThresh) continue;
+
+            if (val >= smoothAcc[yw - w + x - 1] && val >= smoothAcc[yw - w + x] && val >= smoothAcc[yw - w + x + 1] &&
+                val >= smoothAcc[yw + x - 1]     && val >= smoothAcc[yw + x + 1] &&
+                val >= smoothAcc[yw + w + x - 1] && val >= smoothAcc[yw + w + x] && val >= smoothAcc[yw + w + x + 1]) {
+
+              const origX = x / scale;
+              const origY = y / scale;
+
+              // Only accept points inside the designated highlight counting area
+              if (!this.isInsideCountingArea(origX, origY)) {
+                continue;
+              }
+
+              // Circular boundary verification
+              let edgeHits = 0;
+              const K = 16;
+              for (let k = 0; k < K; k++) {
+                const ang = (k / K) * Math.PI * 2;
+                const px = Math.round(x + targetR * Math.cos(ang));
+                const py = Math.round(y + targetR * Math.sin(ang));
+                if (px >= 0 && px < w && py >= 0 && py < h) {
+                  if (mag[py * w + px] > edgeThresh * 0.4) {
+                    edgeHits++;
+                  }
+                }
+              }
+
+              const ringRatio = edgeHits / K;
+              if (ringRatio >= 0.18) {
+                candidates.push({
+                  x: origX,
+                  y: origY,
+                  score: val * (0.4 + 0.6 * ringRatio)
+                });
+              }
+            }
           }
         }
       }
     }
 
-    const minDistance = Math.max(16, Math.min(w, h) / 35);
-    const clusteredTags = [];
-    potentialPoints.sort((a, b) => b.score - a.score);
+    // Strict Non-Maximum Suppression (NMS)
+    // Physical objects cannot overlap: enforce min distance = 1.70 * objectRadius
+    const minDistance = this.objectRadius * 1.70;
+    const minDistanceSq = minDistance * minDistance;
+    candidates.sort((a, b) => b.score - a.score);
 
-    for (const pt of potentialPoints) {
-      const tooClose = clusteredTags.some(t => {
-        const dx = t.x - pt.x;
-        const dy = t.y - pt.y;
-        return (dx * dx + dy * dy) < (minDistance * minDistance);
+    const acceptedTags = [];
+    for (const cand of candidates) {
+      if (!this.isInsideCountingArea(cand.x, cand.y)) {
+        continue;
+      }
+
+      const tooClose = acceptedTags.some(t => {
+        const dx = t.x - cand.x;
+        const dy = t.y - cand.y;
+        return (dx * dx + dy * dy) < minDistanceSq;
       });
 
       if (!tooClose) {
-        clusteredTags.push({
-          x: pt.x,
-          y: pt.y,
-          id: clusteredTags.length + 1
+        acceptedTags.push({
+          x: Math.round(cand.x),
+          y: Math.round(cand.y),
+          id: acceptedTags.length + 1
         });
-        if (clusteredTags.length >= 350) break;
+        if (acceptedTags.length >= 600) break;
       }
     }
 
-    this.tags = clusteredTags;
+    this.tags = acceptedTags;
     this.updateUI();
-    if (this.statusMsg) this.statusMsg.textContent = `Auto count complete: Detected ${this.tags.length} items.`;
-    showToast(`Counted ${this.tags.length} items`);
+    const areaSuffix = this.countingArea ? ` (in ${this.countingArea.width}×${this.countingArea.height}px zone)` : '';
+    if (this.statusMsg) {
+      this.statusMsg.textContent = `Auto count complete: Detected ${this.tags.length} items${areaSuffix}. Use 🖍️ Highlight Area to redraw zone or ➕/✖ to adjust.`;
+    }
+    showToast(`Counted ${this.tags.length} items${areaSuffix}`);
   },
 
   addTag(x, y) {
+    if (!this.isInsideCountingArea(x, y)) {
+      showToast('Click inside highlighted zone or clear area first');
+      return;
+    }
     this.tags.push({
       x: Math.round(x),
       y: Math.round(y),
@@ -3136,7 +3726,7 @@ const ObjectCounter = {
   },
 
   findTagNear(x, y) {
-    const radius = this.getTagRadius() + 6;
+    const radius = this.getTagRadius() + 8;
     for (let i = this.tags.length - 1; i >= 0; i--) {
       const t = this.tags[i];
       const dx = t.x - x;
@@ -3149,9 +3739,12 @@ const ObjectCounter = {
   },
 
   getTagRadius() {
-    if (this.tagSize === 'small') return 9;
+    if (this.tagSize === 'small') return 7;
+    if (this.tagSize === 'medium') return 11;
     if (this.tagSize === 'large') return 16;
-    return 12.5;
+    // Auto Fit: proportional to object radius so it sits cleanly inside
+    const scaled = Math.round(this.objectRadius * 0.38);
+    return Math.max(6, Math.min(14, scaled));
   },
 
   updateUI() {
@@ -3177,11 +3770,82 @@ const ObjectCounter = {
 
     ctx.drawImage(this.currentImage, 0, 0);
 
+    // Render Counting Highlight Zone & Outside Dimming Mask
+    const activeArea = this.isDraggingArea && this.dragStart && this.dragCurrent
+      ? {
+          x: Math.min(this.dragStart.x, this.dragCurrent.x),
+          y: Math.min(this.dragStart.y, this.dragCurrent.y),
+          width: Math.abs(this.dragCurrent.x - this.dragStart.x),
+          height: Math.abs(this.dragCurrent.y - this.dragStart.y)
+        }
+      : this.countingArea;
+
+    if (activeArea && activeArea.width > 2 && activeArea.height > 2) {
+      const { x, y, width: aw, height: ah } = activeArea;
+
+      // 1. Semi-transparent dark mask outside the counting zone
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.42)';
+      // Top
+      ctx.fillRect(0, 0, this.canvas.width, y);
+      // Bottom
+      ctx.fillRect(0, y + ah, this.canvas.width, this.canvas.height - (y + ah));
+      // Left
+      ctx.fillRect(0, y, x, ah);
+      // Right
+      ctx.fillRect(x + aw, y, this.canvas.width - (x + aw), ah);
+
+      // 2. Cyan highlight tint inside counting zone
+      ctx.fillStyle = 'rgba(14, 165, 233, 0.08)';
+      ctx.fillRect(x, y, aw, ah);
+
+      // 3. Crisp dashed glowing border
+      ctx.save();
+      ctx.strokeStyle = '#0284c7';
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([8, 5]);
+      ctx.strokeRect(x, y, aw, ah);
+      ctx.restore();
+
+      // 4. Corner anchor pins
+      const pin = 7;
+      ctx.fillStyle = '#0ea5e9';
+      ctx.fillRect(x - pin/2, y - pin/2, pin, pin);
+      ctx.fillRect(x + aw - pin/2, y - pin/2, pin, pin);
+      ctx.fillRect(x - pin/2, y + ah - pin/2, pin, pin);
+      ctx.fillRect(x + aw - pin/2, y + ah - pin/2, pin, pin);
+
+      // 5. Zone Label Badge
+      ctx.save();
+      const badgeText = `📐 Counting Zone (${Math.round(aw)} × ${Math.round(ah)}px)`;
+      ctx.font = 'bold 11px sans-serif';
+      const textMetrics = ctx.measureText(badgeText);
+      const bWidth = textMetrics.width + 16;
+      const bHeight = 22;
+      const bx = Math.max(6, Math.min(x, this.canvas.width - bWidth - 6));
+      const by = Math.max(6, y - bHeight - 4 < 0 ? y + 6 : y - bHeight - 4);
+
+      ctx.fillStyle = 'rgba(14, 165, 233, 0.95)';
+      ctx.beginPath();
+      if (ctx.roundRect) {
+        ctx.roundRect(bx, by, bWidth, bHeight, 4);
+      } else {
+        ctx.rect(bx, by, bWidth, bHeight);
+      }
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(badgeText, bx + 8, by + bHeight / 2);
+      ctx.restore();
+    }
+
+    // Render Numbered Tags
     const radius = this.getTagRadius();
-    const fontSize = Math.max(9, Math.round(radius * 1.05));
+    const fontSize = Math.max(8, Math.round(radius * 1.05));
 
     this.tags.forEach((tag) => {
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
       ctx.shadowBlur = 4;
       ctx.shadowOffsetX = 1;
       ctx.shadowOffsetY = 1;
@@ -3193,10 +3857,10 @@ const ObjectCounter = {
 
       ctx.shadowColor = 'transparent';
       ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = Math.max(1.2, radius * 0.15);
       ctx.stroke();
 
-      if (this.showNumbers) {
+      if (this.showNumbers && radius >= 6) {
         ctx.fillStyle = '#ffffff';
         ctx.font = `bold ${fontSize}px sans-serif`;
         ctx.textAlign = 'center';
