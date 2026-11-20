@@ -16,7 +16,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
 
   <!-- Windows 11 Fluent Stylesheet -->
-  <link rel="stylesheet" href="style.css?v=50">
+  <link rel="stylesheet" href="style.css?v=54">
 </head>
 <body data-theme="light">
 
@@ -215,7 +215,7 @@
         <!-- MODE 1: STANDARD CALCULATOR (Matches Screenshot 1)   -->
         <!-- ==================================================== -->
         <section id="view-standard" class="calc-view active">
-          <div class="display-container" title="Click to copy result">
+          <div class="display-container">
             <div id="stdExpression" class="expression-line" aria-live="polite"></div>
             <div id="stdDisplay" class="primary-display" role="textbox" aria-readonly="true" tabindex="0" title="Click to copy result">0</div>
           </div>
@@ -328,9 +328,8 @@
           <div class="display-container architect-display-container">
             <div id="archExpression" class="expression-line">0′ 0″</div>
             <div class="arch-main-result-row">
-              <div id="archDisplay" class="primary-display arch-primary">0′ 0″</div>
+              <div id="archDisplay" class="primary-display arch-primary" title="Click to copy result">0′ 0″</div>
               <span id="archExactBadge" class="accuracy-badge exact" title="Click to cycle fraction precision">
-                <span class="badge-sub-label">ROUND</span>
                 <span class="badge-main-val">EXACT</span>
               </span>
             </div>
@@ -509,11 +508,11 @@
                 <div class="frac-filter-pills" role="toolbar" aria-label="Filter denominator">
                   <span class="filter-caption">Highlight:</span>
                   <button type="button" class="frac-pill active" data-filter="all">All (64ths)</button>
-                  <button type="button" class="frac-pill" data-filter="2">1/2s</button>
-                  <button type="button" class="frac-pill" data-filter="4">1/4s</button>
-                  <button type="button" class="frac-pill" data-filter="8">1/8s</button>
-                  <button type="button" class="frac-pill" data-filter="16">1/16s</button>
                   <button type="button" class="frac-pill" data-filter="32">1/32s</button>
+                  <button type="button" class="frac-pill" data-filter="16">1/16s</button>
+                  <button type="button" class="frac-pill" data-filter="8">1/8s</button>
+                  <button type="button" class="frac-pill" data-filter="4">1/4s</button>
+                  <button type="button" class="frac-pill" data-filter="2">1/2s</button>
                 </div>
               </div>
             </div>
@@ -2112,6 +2111,6 @@
   <div id="toastNotification" class="win-toast" role="status" aria-live="polite"></div>
 
   <!-- Application Script -->
-  <script src="app.js?v=50"></script>
+  <script src="app.js?v=54"></script>
 </body>
 </html>

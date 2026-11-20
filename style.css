@@ -671,17 +671,9 @@ body[data-theme="dark"] .mobile-history-btn:hover {
   padding: 16px 14px 22px 14px;
   min-height: 140px;
   flex-shrink: 0;
-  cursor: pointer;
+  cursor: default;
   border-radius: var(--radius-sm);
-  transition: background-color 0.15s ease;
-}
-
-.display-container:hover {
-  background-color: rgba(0, 0, 0, 0.025);
-}
-
-body[data-theme="dark"] .display-container:hover {
-  background-color: rgba(255, 255, 255, 0.035);
+  user-select: none;
 }
 
 .expression-line {
@@ -957,39 +949,60 @@ body[data-theme="dark"] .mem-btn:hover:not(.disabled) {
 .arch-primary {
   font-size: 42px;
   color: var(--text-primary);
+  cursor: pointer;
+  border-radius: 4px;
+  padding: 2px 6px;
+  transition: background-color 0.12s ease, opacity 0.12s ease;
+}
+
+.arch-primary:hover {
+  background-color: rgba(0, 0, 0, 0.04);
+  opacity: 0.9;
+}
+
+body.dark-theme .arch-primary:hover,
+body[data-theme="dark"] .arch-primary:hover {
+  background-color: rgba(255, 255, 255, 0.08);
 }
 
 .accuracy-badge {
   font-size: 10px;
   font-weight: 700;
-  padding: 4px 10px;
-  border-radius: 6px;
-  letter-spacing: 0.5px;
+  padding: 3px 7px;
+  border-radius: 5px;
+  letter-spacing: 0.3px;
   white-space: nowrap;
   display: inline-flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  text-align: center;
   cursor: pointer;
   transition: opacity 0.15s ease, transform 0.1s ease;
   user-select: none;
-  min-width: 76px;
-  line-height: 1.15;
+  min-width: 0;
+  min-height: 22px;
+  box-sizing: border-box;
+  line-height: 1.1;
 }
 
 .accuracy-badge .badge-sub-label {
-  font-size: 8px;
+  font-size: 7px;
   font-weight: 700;
-  letter-spacing: 1px;
+  letter-spacing: 0.8px;
   text-transform: uppercase;
-  opacity: 0.9;
-  margin-bottom: 2px;
+  opacity: 0.92;
+  margin-bottom: 1px;
+  line-height: 1;
+  text-align: center;
 }
 
 .accuracy-badge .badge-main-val {
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 0.3px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  line-height: 1.1;
+  text-align: center;
 }
 
 .accuracy-badge:hover {
@@ -1004,11 +1017,19 @@ body[data-theme="dark"] .mem-btn:hover:not(.disabled) {
 .accuracy-badge.exact {
   background: #10b981;
   color: #ffffff;
+  padding: 3px 7px;
+}
+
+.accuracy-badge.exact .badge-main-val {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
 }
 
 .accuracy-badge.approx {
   background: #f59e0b;
   color: #ffffff;
+  padding: 2.5px 6.5px;
 }
 
 /* Multi-units live strip for architects */
@@ -4758,12 +4779,39 @@ body.dark-theme .diagram-param-input {
 /* SMACNA ASMM & IBC 1503 / IPC Chapter 11 Drainage     */
 /* ==================================================== */
 
+#view-gutter-calculator {
+  padding: 0;
+  overflow: hidden;
+}
+
 .gutter-calc-scroll {
   width: 100%;
+  height: 100%;
   max-width: 1540px;
   margin: 0 auto;
-  padding: 16px 20px 48px;
+  padding: 16px 24px 64px;
   box-sizing: border-box;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+  scroll-behavior: smooth;
+}
+
+.gutter-calc-scroll::-webkit-scrollbar {
+  width: 8px;
+}
+
+.gutter-calc-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.gutter-calc-scroll::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 4px;
+}
+
+.gutter-calc-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--text-secondary);
 }
 
 /* Hero Header Card */

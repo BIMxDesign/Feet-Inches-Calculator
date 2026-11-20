@@ -1309,7 +1309,7 @@ const FeetInchesCalc = {
 
     if (this.exactBadgeEl) {
       if (isExactMode) {
-        this.exactBadgeEl.innerHTML = `<span class="badge-sub-label">ROUND</span><span class="badge-main-val">EXACT</span>`;
+        this.exactBadgeEl.innerHTML = `<span class="badge-main-val">EXACT</span>`;
         this.exactBadgeEl.className = 'accuracy-badge exact';
         this.exactBadgeEl.title = `Displaying EXACT dimension. Click to cycle fraction precision`;
       } else {
@@ -4424,15 +4424,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // Click-to-Copy Main Output Results
-  document.querySelectorAll('.display-container').forEach(dc => {
-    dc.setAttribute('title', 'Click to copy result');
-    dc.addEventListener('click', (e) => {
-      // If user clicked a unit chip, tape card, scale strip, or child interactive element, let its own handler handle it
-      if (e.target.closest('.unit-chip') || e.target.closest('#archTapeCard') || e.target.closest('.arch-tools-card') || e.target.closest('.arch-scale-strip') || e.target.closest('.accuracy-badge')) {
-        return;
-      }
-      const display = dc.querySelector('.primary-display') || dc;
+  // Click-to-Copy Main Output Results (ONLY on the result element itself, not the container background)
+  document.querySelectorAll('.primary-display').forEach(display => {
+    display.setAttribute('title', 'Click to copy result');
+    display.addEventListener('click', (e) => {
+      e.stopPropagation();
       const text = (display.textContent || '').trim();
       if (text) {
         copyTextToClipboard(text, display);
