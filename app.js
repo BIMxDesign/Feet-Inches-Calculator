@@ -3927,6 +3927,7 @@ function switchMode(modeKey) {
     'roof-stairs': 'Roof Pitch & Stairs',
     'architect-scale': 'Architectural Scale Ruler',
     'object-counter': 'Count Things (Image Counter)',
+    'revit-formula': 'Revit Formula',
     'converter': 'Converter',
     'settings': 'Settings'
   };
@@ -3973,6 +3974,8 @@ function switchMode(modeKey) {
     } else if (modeKey === 'object-counter') {
       ObjectCounter.init();
       ObjectCounter.render();
+    } else if (modeKey === 'revit-formula') {
+      RevitFormula.init();
     }
   }
 
@@ -4425,3 +4428,2423 @@ document.addEventListener('DOMContentLoaded', () => {
     showToast('Windows Calculator App installed successfully!');
   });
 });
+
+
+/* ==========================================================================
+   REVIT FORMULA & GEOMETRY SOLVER MODULE
+   Based on Paul F. Aubin's Formula Finder, Habib Maddahi's Revit Geometry
+   Solver (#arc) & RevitForum Everyday Usage
+   ========================================================================== */
+const RevitFormula = {
+  isInitialized: false,
+
+  /* ==========================================================================
+     PAUL AUBIN & HABIB MADDAHI ARC PARAMETERS & ROTARY WHEEL ENGINE
+     Reference: habibmaddahi.github.io/revit-geometry-solver/#arc
+     Kickstarter: Formula Finder for Revit by Paul F. Aubin
+     ========================================================================== */
+  arcState: {
+    // The two currently locked keys from ['R', 'theta', 'C', 'S', 'L']
+    locked: ['R', 'L'],
+    // 8 Dial Presets on the outer wheel in clockwise order
+    presets: [
+      { id: 'R_L', keys: ['R', 'L'], label: 'R & L', title: 'Known R & L', desc: 'RADIUS & ARC LENGTH · SCALE: NTS' },
+      { id: 'theta_C', keys: ['theta', 'C'], label: 'θ & C', title: 'Known θ & C', desc: 'INCLUDED ANGLE & CHORD · SCALE: NTS' },
+      { id: 'theta_S', keys: ['theta', 'S'], label: 'θ & S', title: 'Known θ & S', desc: 'INCLUDED ANGLE & SAGITTA · SCALE: NTS' },
+      { id: 'C_S', keys: ['C', 'S'], label: 'C & S', title: 'Known C & S', desc: 'CHORD & SAGITTA (ARCH) · SCALE: NTS' },
+      { id: 'theta_L', keys: ['theta', 'L'], label: 'θ & L', title: 'Known θ & L', desc: 'INCLUDED ANGLE & ARC LENGTH · SCALE: NTS' },
+      { id: 'R_theta', keys: ['R', 'theta'], label: 'R & θ', title: 'Known R & θ', desc: 'RADIUS & INCLUDED ANGLE · SCALE: NTS' },
+      { id: 'R_C', keys: ['R', 'C'], label: 'R & C', title: 'Known R & C', desc: 'RADIUS & CHORD · SCALE: NTS' },
+      { id: 'R_S', keys: ['R', 'S'], label: 'R & S', title: 'Known R & S', desc: 'RADIUS & SAGITTA · SCALE: NTS' }
+    ],
+    // The 5 Parameters metadata
+    paramList: [
+      { key: 'R', tag: 'R', name: 'Radius', defaultName: 'RAD', desc: 'Center to Arc', isAngle: false, unit: 'ft' },
+      { key: 'theta', tag: 'θ', name: 'Included Angle', defaultName: 'ANGLE_1', desc: 'Included angle (θ)', isAngle: true, unit: 'deg' },
+      { key: 'C', tag: 'C', name: 'Chord Length', defaultName: 'C', desc: 'Chord length (Span)', isAngle: false, unit: 'ft' },
+      { key: 'S', tag: 'S', name: 'Sagitta (Rise)', defaultName: 'S', desc: 'Sagitta (Arc height)', isAngle: false, unit: 'ft' },
+      { key: 'L', tag: 'L', name: 'Arc Length', defaultName: 'L', desc: 'Arc length (Curve)', isAngle: false, unit: 'ft' }
+    ],
+    // Custom Parameter Names mapped to Revit family
+    names: {
+      R: 'RAD',
+      theta: 'ANGLE_1',
+      C: 'C',
+      S: 'S',
+      L: 'L'
+    },
+    // Values in raw inches (or degrees for theta)
+    values: {
+      R: 120,       // 10' 0"
+      theta: 90,    // 90°
+      C: 169.7056,  // 14' 1 11/16"
+      S: 35.1472,   // 2' 11 1/8"
+      L: 188.4956   // 15' 8 1/2"
+    },
+    // Display input strings for locked values
+    inputs: {
+      R: "10' 0\"",
+      theta: "90°",
+      C: "14' 1 11/16\"",
+      S: "2' 11 1/8\"",
+      L: "15' 8 1/2\""
+    },
+    // Calculated Revit formulas
+    formulas: {
+      R: '',
+      theta: '',
+      C: '',
+      S: '',
+      L: ''
+    }
+  },
+
+  // Toggle lock state of a parameter
+  toggleArcLock(key) {
+    let locked = [...this.arcState.locked];
+    if (locked.includes(key)) {
+      // Don't unlock if it's one of only 2 locked
+      if (locked.length <= 2) return;
+      locked = locked.filter(k => k !== key);
+    } else {
+      if (locked.length >= 2) {
+        // Remove oldest locked key, keep newest, and add new
+        locked.shift();
+      }
+      locked.push(key);
+    }
+    this.arcState.locked = locked;
+    this.solveArcEngine();
+    this.renderArcWheel();
+    this.renderArcTable();
+    this.renderDiagramParamMapping();
+  },
+
+  // Set known preset
+  setArcPreset(keys) {
+    this.arcState.locked = [...keys];
+    this.solveArcEngine();
+    this.renderArcWheel();
+    this.renderArcTable();
+    this.renderDiagramParamMapping();
+  },
+
+  // Step to previous / next preset
+  stepArcPreset(direction) {
+    const currentId = this.getCurrentPresetId();
+    let idx = this.arcState.presets.findIndex(p => p.id === currentId);
+    if (idx === -1) idx = 0;
+    idx = (idx + direction + this.arcState.presets.length) % this.arcState.presets.length;
+    this.setArcPreset(this.arcState.presets[idx].keys);
+  },
+
+  getCurrentPresetId() {
+    const [k1, k2] = this.arcState.locked;
+    const match = this.arcState.presets.find(p => 
+      (p.keys[0] === k1 && p.keys[1] === k2) || (p.keys[0] === k2 && p.keys[1] === k1)
+    );
+    return match ? match.id : null;
+  },
+
+  // Solve all 5 parameters from the 2 locked knowns
+  solveArcEngine() {
+    const locked = this.arcState.locked;
+    const isLocked = (k) => locked.includes(k);
+
+    // Helpers to get parameter names
+    const pR = this.arcState.names.R;
+    const pAng = this.arcState.names.theta;
+    const pC = this.arcState.names.C;
+    const pS = this.arcState.names.S;
+    const pL = this.arcState.names.L;
+
+    // Parse input values for locked keys
+    const parseDimVal = (str, defInches) => {
+      if (!str) return defInches;
+      if (typeof MathEngine !== 'undefined' && MathEngine.parseDimension) {
+        const p = MathEngine.parseDimension(str);
+        if (!isNaN(p) && p > 0) return p;
+      }
+      const n = parseFloat(str);
+      return !isNaN(n) && n > 0 ? n : defInches;
+    };
+
+    const parseAngleVal = (str, defDeg) => {
+      if (!str) return defDeg;
+      const clean = str.replace(/°/g, '').replace(/deg/g, '').trim();
+      const n = parseFloat(clean);
+      return !isNaN(n) && n > 0 && n < 360 ? n : defDeg;
+    };
+
+    // Update locked values from inputs
+    if (isLocked('R')) this.arcState.values.R = parseDimVal(this.arcState.inputs.R, 120);
+    if (isLocked('theta')) this.arcState.values.theta = parseAngleVal(this.arcState.inputs.theta, 90);
+    if (isLocked('C')) this.arcState.values.C = parseDimVal(this.arcState.inputs.C, 169.7056);
+    if (isLocked('S')) this.arcState.values.S = parseDimVal(this.arcState.inputs.S, 35.1472);
+    if (isLocked('L')) this.arcState.values.L = parseDimVal(this.arcState.inputs.L, 188.4956);
+
+    let R = this.arcState.values.R;
+    let theta = this.arcState.values.theta;
+    let C = this.arcState.values.C;
+    let S = this.arcState.values.S;
+    let L = this.arcState.values.L;
+
+    let formR = '', formTheta = '', formC = '', formS = '', formL = '';
+
+    // CASE 1: Known R & L (Radius & Arc Length)
+    if (isLocked('R') && isLocked('L')) {
+      theta = (L / R) * (180 / Math.PI);
+      const halfRad = (L / (2 * R));
+      C = 2 * R * Math.sin(halfRad);
+      S = R - R * Math.cos(halfRad);
+
+      formTheta = `${pL} / ${pR} * 180° / pi()`;
+      formC = `2 * ${pR} * sin(${pL} / (2 * ${pR}) * 180° / pi())`;
+      formS = `${pR} - ${pR} * cos(${pL} / (2 * ${pR}) * 180° / pi())`;
+    }
+    // CASE 2: Known R & theta (Radius & Angle)
+    else if (isLocked('R') && isLocked('theta')) {
+      const rad = (theta * Math.PI) / 180;
+      L = R * rad;
+      C = 2 * R * Math.sin(rad / 2);
+      S = R - R * Math.cos(rad / 2);
+
+      formL = `${pR} * ${pAng} * pi() / 180°`;
+      formC = `2 * ${pR} * sin(${pAng} / 2)`;
+      formS = `${pR} - ${pR} * cos(${pAng} / 2)`;
+    }
+    // CASE 3: Known R & C (Radius & Chord)
+    else if (isLocked('R') && isLocked('C')) {
+      if (C > 2 * R) C = 2 * R - 0.01;
+      const halfRad = Math.asin(C / (2 * R));
+      theta = 2 * halfRad * (180 / Math.PI);
+      L = R * 2 * halfRad;
+      S = R - Math.sqrt(Math.max(0, R * R - (C / 2) * (C / 2)));
+
+      formTheta = `2 * asin(${pC} / (2 * ${pR}))`;
+      formL = `${pR} * 2 * asin(${pC} / (2 * ${pR})) * pi() / 180°`;
+      formS = `${pR} - sqrt(${pR} ^ 2 - (${pC} / 2) ^ 2)`;
+    }
+    // CASE 4: Known R & S (Radius & Sagitta)
+    else if (isLocked('R') && isLocked('S')) {
+      if (S > 2 * R) S = 2 * R - 0.01;
+      const cosVal = Math.max(-1, Math.min(1, (R - S) / R));
+      const halfRad = Math.acos(cosVal);
+      theta = 2 * halfRad * (180 / Math.PI);
+      C = 2 * Math.sqrt(Math.max(0, 2 * R * S - S * S));
+      L = R * 2 * halfRad;
+
+      formTheta = `2 * acos((${pR} - ${pS}) / ${pR})`;
+      formC = `2 * sqrt(2 * ${pR} * ${pS} - ${pS} ^ 2)`;
+      formL = `${pR} * 2 * acos((${pR} - ${pS}) / ${pR}) * pi() / 180°`;
+    }
+    // CASE 5: Known C & S (Chord & Sagitta / Arch)
+    else if (isLocked('C') && isLocked('S')) {
+      R = (C * C + 4 * S * S) / (8 * S);
+      const halfRad = Math.asin(Math.min(1, (C / 2) / R));
+      theta = 2 * halfRad * (180 / Math.PI);
+      L = R * 2 * halfRad;
+
+      formR = `(${pC} ^ 2 + 4 * ${pS} ^ 2) / (8 * ${pS})`;
+      formTheta = `2 * asin((${pC} / 2) / ((${pC} ^ 2 + 4 * ${pS} ^ 2) / (8 * ${pS})))`;
+      formL = `((${pC} ^ 2 + 4 * ${pS} ^ 2) / (8 * ${pS})) * (2 * asin((${pC} / 2) / ((${pC} ^ 2 + 4 * ${pS} ^ 2) / (8 * ${pS})))) * pi() / 180°`;
+    }
+    // CASE 6: Known theta & C (Angle & Chord)
+    else if (isLocked('theta') && isLocked('C')) {
+      const rad = (theta * Math.PI) / 180;
+      R = (C / 2) / Math.sin(rad / 2);
+      L = R * rad;
+      S = R * (1 - Math.cos(rad / 2));
+
+      formR = `(${pC} / 2) / sin(${pAng} / 2)`;
+      formL = `((${pC} / 2) / sin(${pAng} / 2)) * ${pAng} * pi() / 180°`;
+      formS = `((${pC} / 2) / sin(${pAng} / 2)) * (1 - cos(${pAng} / 2))`;
+    }
+    // CASE 7: Known theta & S (Angle & Sagitta)
+    else if (isLocked('theta') && isLocked('S')) {
+      const rad = (theta * Math.PI) / 180;
+      R = S / (1 - Math.cos(rad / 2));
+      C = 2 * R * Math.sin(rad / 2);
+      L = R * rad;
+
+      formR = `${pS} / (1 - cos(${pAng} / 2))`;
+      formC = `2 * (${pS} / (1 - cos(${pAng} / 2))) * sin(${pAng} / 2)`;
+      formL = `(${pS} / (1 - cos(${pAng} / 2))) * ${pAng} * pi() / 180°`;
+    }
+    // CASE 8: Known theta & L (Angle & Arc Length)
+    else if (isLocked('theta') && isLocked('L')) {
+      const rad = (theta * Math.PI) / 180;
+      R = L / rad;
+      C = 2 * R * Math.sin(rad / 2);
+      S = R * (1 - Math.cos(rad / 2));
+
+      formR = `${pL} / (${pAng} * pi() / 180°)`;
+      formC = `2 * (${pL} / (${pAng} * pi() / 180°)) * sin(${pAng} / 2)`;
+      formS = `(${pL} / (${pAng} * pi() / 180°)) * (1 - cos(${pAng} / 2))`;
+    }
+    // CASE 9: Known C & L (Chord & Arc Length)
+    else if (isLocked('C') && isLocked('L')) {
+      S = Math.sqrt(Math.max(0, 3 * C * (L - C) / 8));
+      R = (C * C + 4 * S * S) / (8 * Math.max(0.1, S));
+      theta = (L / R) * (180 / Math.PI);
+
+      formS = `sqrt(3 * ${pC} * (${pL} - ${pC}) / 8)`;
+      formR = `(${pC} ^ 2 + 4 * ${pS} ^ 2) / (8 * ${pS})`;
+      formTheta = `${pL} / ${pR} * 180° / pi()`;
+    }
+    // CASE 10: Known S & L (Sagitta & Arc Length)
+    else if (isLocked('S') && isLocked('L')) {
+      C = Math.sqrt(Math.max(0, 4 * Math.pow(L - S / 3, 2) / 4 - 4 * S * S));
+      R = (C * C + 4 * S * S) / (8 * S);
+      theta = (L / R) * (180 / Math.PI);
+
+      formC = `sqrt(4 * (${pL} - ${pS} / 3) ^ 2 - 4 * ${pS} ^ 2)`;
+      formR = `(${pC} ^ 2 + 4 * ${pS} ^ 2) / (8 * ${pS})`;
+      formTheta = `${pL} / ${pR} * 180° / pi()`;
+    }
+
+    this.arcState.values.R = R;
+    this.arcState.values.theta = theta;
+    this.arcState.values.C = C;
+    this.arcState.values.S = S;
+    this.arcState.values.L = L;
+
+    this.arcState.formulas.R = formR;
+    this.arcState.formulas.theta = formTheta;
+    this.arcState.formulas.C = formC;
+    this.arcState.formulas.S = formS;
+    this.arcState.formulas.L = formL;
+  },
+
+  // Render the Clean Interactive Arc Diagram with Linework Highlighting for Known Parameters
+  renderArcWheel() {
+    const container = document.getElementById('arcWheelContainer');
+    if (!container) return;
+
+    const locked = this.arcState.locked;
+    const isLocked = k => locked.includes(k);
+
+    // ViewBox: 380 x 260
+    const vw = 380, vh = 260;
+    const oX = 190, oY = 215;
+    const rDraw = 150;
+    const halfAngleDeg = 45;
+    const halfAngleRad = (halfAngleDeg * Math.PI) / 180;
+
+    const pLeftX = oX - rDraw * Math.sin(halfAngleRad);
+    const pLeftY = oY - rDraw * Math.cos(halfAngleRad);
+    const pRightX = oX + rDraw * Math.sin(halfAngleRad);
+    const pRightY = pLeftY;
+    const pCrownX = oX;
+    const pCrownY = oY - rDraw;
+
+    // Arc path (largeArc = 0, sweep = 1)
+    const arcPath = `M ${pLeftX} ${pLeftY} A ${rDraw} ${rDraw} 0 0 1 ${pRightX} ${pRightY}`;
+
+    // Distinct Linework Highlight Calculations based on Selected Known Parameters
+    // 1. Arc Curve L
+    const isL = isLocked('L');
+    const strokeL = isL ? '#0066cc' : '#94a3b8';
+    const widthL = isL ? '5.5' : '2.2';
+    const opacityL = isL ? '1' : '0.4';
+    const filterL = isL ? 'filter="drop-shadow(0 2px 6px rgba(0,102,204,0.65))"' : '';
+
+    // 2. Chord Baseline C
+    const isC = isLocked('C');
+    const strokeC = isC ? '#0284c7' : '#94a3b8';
+    const widthC = isC ? '5' : '2';
+    const opacityC = isC ? '1' : '0.4';
+    const filterC = isC ? 'filter="drop-shadow(0 2px 5px rgba(2,132,199,0.65))"' : '';
+
+    // 3. Sagitta (Rise) S
+    const isS = isLocked('S');
+    const strokeS = isS ? '#f59e0b' : '#94a3b8';
+    const widthS = isS ? '4.5' : '1.8';
+    const opacityS = isS ? '1' : '0.4';
+    const dashS = isS ? 'none' : '4,3';
+    const filterS = isS ? 'filter="drop-shadow(0 2px 5px rgba(245,158,11,0.65))"' : '';
+
+    // 4. Radius Radial Lines R
+    const isR = isLocked('R');
+    const strokeR = isR ? '#10b981' : '#94a3b8';
+    const widthR = isR ? '4' : '1.8';
+    const opacityR = isR ? '1' : '0.4';
+    const filterR = isR ? 'filter="drop-shadow(0 2px 6px rgba(16,185,129,0.65))"' : '';
+
+    // 5. Central Angle Wedge theta
+    const isTheta = isLocked('theta');
+    const strokeTheta = isTheta ? '#ec4899' : '#94a3b8';
+    const widthTheta = isTheta ? '3' : '1.2';
+    const fillTheta = isTheta ? 'rgba(236, 72, 153, 0.22)' : 'none';
+    const opacityTheta = isTheta ? '1' : '0.4';
+    const filterTheta = isTheta ? 'filter="drop-shadow(0 2px 5px rgba(236,72,153,0.65))"' : '';
+
+    // Vertex points styling
+    const endDotRadius = (isL || isC) ? 5.5 : 3.5;
+    const endDotFill = (isL || isC) ? '#0066cc' : '#94a3b8';
+    const endDotStroke = (isL || isC) ? '#ffffff' : 'none';
+
+    const crownDotRadius = (isS || isL) ? 5.5 : 3.5;
+    const crownDotFill = (isS || isL) ? '#f59e0b' : '#94a3b8';
+
+    const originDotRadius = (isR || isTheta) ? 5.5 : 3.5;
+    const originDotFill = (isR || isTheta) ? '#10b981' : '#94a3b8';
+
+    // Helper for interactive selection badge on the drawing
+    const renderBadge = (key, label, x, y) => {
+      const isSelected = locked.includes(key);
+      const tagColors = {
+        'L': '#0066cc',
+        'C': '#0284c7',
+        'S': '#d97706',
+        'R': '#059669',
+        'theta': '#db2777'
+      };
+      const activeColor = tagColors[key] || '#0066cc';
+      const bgFill = isSelected ? activeColor : 'var(--bg-card)';
+      const textFill = isSelected ? '#ffffff' : 'var(--text-primary)';
+      const stroke = isSelected ? activeColor : 'var(--border-strong)';
+      const strokeWidth = isSelected ? '2' : '1.2';
+      const shadow = isSelected ? `drop-shadow(0 2px 6px ${activeColor}88)` : 'drop-shadow(0 1px 3px rgba(0,0,0,0.12))';
+
+      return `
+        <g class="drawing-tag" data-tag="${key}" transform="translate(${x}, ${y})" style="cursor: pointer;">
+          <rect x="-16" y="-12" width="32" height="24" rx="5" fill="${bgFill}" stroke="${stroke}" stroke-width="${strokeWidth}" filter="${shadow}"/>
+          <text x="0" y="1" text-anchor="middle" dominant-baseline="middle" font-family="'Segoe UI', -apple-system, sans-serif" font-size="12" font-weight="700" fill="${textFill}">
+            ${label}
+          </text>
+        </g>
+      `;
+    };
+
+    container.innerHTML = `
+      <svg viewBox="0 0 ${vw} ${vh}" xmlns="http://www.w3.org/2000/svg" style="width: 100%; height: 100%; display: block; user-select: none;">
+        <!-- Base reference grid line -->
+        <line x1="20" y1="${pLeftY}" x2="${vw - 20}" y2="${pLeftY}" stroke="var(--border-subtle)" stroke-width="1" stroke-dasharray="3,3" opacity="0.6"/>
+
+        <!-- Included angle wedge at Origin O (θ) -->
+        <path class="drawing-linework" data-tag="theta" d="M ${oX} ${oY} L ${oX - 24} ${oY - 24} A 34 34 0 0 1 ${oX + 24} ${oY - 24} Z" fill="${fillTheta}" stroke="${strokeTheta}" stroke-width="${widthTheta}" opacity="${opacityTheta}" ${filterTheta} style="cursor: pointer;"/>
+
+        <!-- Radial lines (R) -->
+        <line class="drawing-linework" data-tag="R" x1="${oX}" y1="${oY}" x2="${pLeftX}" y2="${pLeftY}" stroke="${strokeR}" stroke-width="${widthR}" opacity="${opacityR}" stroke-linecap="round" ${filterR} style="cursor: pointer;"/>
+        <line class="drawing-linework" data-tag="R" x1="${oX}" y1="${oY}" x2="${pRightX}" y2="${pRightY}" stroke="${strokeR}" stroke-width="${widthR}" opacity="${opacityR}" stroke-linecap="round" ${filterR} style="cursor: pointer;"/>
+
+        <!-- Chord line (C) -->
+        <line class="drawing-linework" data-tag="C" x1="${pLeftX}" y1="${pLeftY}" x2="${pRightX}" y2="${pRightY}" stroke="${strokeC}" stroke-width="${widthC}" opacity="${opacityC}" stroke-linecap="round" ${filterC} style="cursor: pointer;"/>
+
+        <!-- Sagitta vertical line (S) -->
+        <line class="drawing-linework" data-tag="S" x1="${oX}" y1="${pLeftY}" x2="${pCrownX}" y2="${pCrownY}" stroke="${strokeS}" stroke-width="${widthS}" stroke-dasharray="${dashS}" opacity="${opacityS}" stroke-linecap="round" ${filterS} style="cursor: pointer;"/>
+
+        <!-- Arc Curve (L) -->
+        <path class="drawing-linework" data-tag="L" d="${arcPath}" fill="none" stroke="${strokeL}" stroke-width="${widthL}" opacity="${opacityL}" stroke-linecap="round" ${filterL} style="cursor: pointer;"/>
+
+        <!-- Key geometry landmark vertices -->
+        <circle cx="${pLeftX}" cy="${pLeftY}" r="${endDotRadius}" fill="${endDotFill}" stroke="${endDotStroke}" stroke-width="1.5"/>
+        <circle cx="${pRightX}" cy="${pRightY}" r="${endDotRadius}" fill="${endDotFill}" stroke="${endDotStroke}" stroke-width="1.5"/>
+        <circle cx="${pCrownX}" cy="${pCrownY}" r="${crownDotRadius}" fill="${crownDotFill}" stroke="#ffffff" stroke-width="1.5"/>
+        <circle cx="${oX}" cy="${oY}" r="${originDotRadius}" fill="${originDotFill}" stroke="#ffffff" stroke-width="1.5"/>
+
+        <!-- 5 Interactive Badges on the drawing -->
+        <!-- L: above arc curve -->
+        ${renderBadge('L', 'L', oX, pCrownY - 18)}
+
+        <!-- S: next to sagitta line -->
+        ${renderBadge('S', 'S', oX + 28, (pLeftY + pCrownY) / 2)}
+
+        <!-- C: on chord line -->
+        ${renderBadge('C', 'C', oX - 38, pLeftY)}
+
+        <!-- theta: inside angle wedge -->
+        ${renderBadge('theta', 'θ', oX, oY - 34)}
+
+        <!-- R: on right radial line -->
+        ${renderBadge('R', 'R', (oX + pRightX) / 2 + 14, (oY + pRightY) / 2 + 10)}
+      </svg>
+    `;
+
+    // Hook up click on drawing tags
+    container.querySelectorAll('.drawing-tag').forEach(el => {
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        SoundEngine.playClick();
+        const tagKey = el.dataset.tag;
+        this.toggleArcLock(tagKey);
+      });
+    });
+
+    // Hook up click on linework directly to select parameter
+    container.querySelectorAll('.drawing-linework').forEach(el => {
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        SoundEngine.playClick();
+        const tagKey = el.dataset.tag;
+        this.toggleArcLock(tagKey);
+      });
+    });
+  },
+
+  // Render the Clean Mapping Parameters & Formulas list (Label Only on Button, No Text Field)
+  renderArcTable() {
+    const container = document.getElementById('arcParamRowsContainer');
+    if (!container) return;
+
+    const locked = this.arcState.locked;
+    const isLocked = k => locked.includes(k);
+
+    let html = '';
+
+    this.arcState.paramList.forEach(p => {
+      const isParamKnown = isLocked(p.key);
+      const formula = this.arcState.formulas[p.key];
+
+      const btnClass = isParamKnown ? 'arc-param-btn active-param' : 'arc-param-btn';
+      const rowClass = isParamKnown ? 'arc-param-row row-active' : 'arc-param-row';
+
+      html += `
+        <div class="${rowClass}">
+          <!-- Parameter Button (Yellow Box Area -> Clean Label Button, No Text Field) -->
+          <div class="${btnClass}" data-key="${p.key}" role="button" tabindex="0" title="Click to select ${p.name} as known parameter">
+            <div class="param-btn-main">
+              <span class="param-tag-badge tag-${p.key}">${p.tag}</span>
+              <span class="param-btn-title">${p.name}</span>
+            </div>
+            <span class="param-desc-sub">${p.desc}</span>
+          </div>
+
+          <!-- Formula / Status Column (Extended across remaining length) -->
+          <div class="param-formula-col">
+            ${isParamKnown ? `
+              <div class="known-param-box">
+                <span class="badge-dot"></span> KNOWN PARAMETER
+              </div>
+            ` : `
+              <div class="param-formula-snippet">
+                <code class="formula-syntax-code">= ${this.escapeHtml(formula)}</code>
+                <button type="button" class="btn-copy-param-formula" data-formula="${this.escapeHtml(formula)}" title="Copy Revit Formula">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                  </svg>
+                  <span>Copy</span>
+                </button>
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    });
+
+    container.innerHTML = html;
+
+    // Attach click listeners to Parameter Buttons
+    container.querySelectorAll('.arc-param-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        SoundEngine.playClick();
+        this.toggleArcLock(btn.dataset.key);
+      });
+    });
+
+    // Attach listeners to COPY buttons with modern SVG icon feedback
+    container.querySelectorAll('.btn-copy-param-formula').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const formula = btn.dataset.formula;
+        this.copyParamFormula(formula, btn);
+      });
+    });
+  },
+
+  // Render the Parameter Fields merged directly into the Red Box Area below the Interactive Diagram
+  renderDiagramParamMapping() {
+    const container = document.getElementById('arcDiagramLegendBar');
+    if (!container) return;
+
+    const locked = this.arcState.locked;
+    const isLocked = k => locked.includes(k);
+
+    let html = '';
+    this.arcState.paramList.forEach(p => {
+      const isKnown = isLocked(p.key);
+      const name = this.arcState.names[p.key] || p.defaultName;
+
+      html += `
+        <div class="diagram-param-row ${isKnown ? 'active-known' : ''}" data-key="${p.key}">
+          <div class="diagram-param-meta" title="Click to select ${p.name} as known parameter">
+            <span class="chip-color chip-${p.key}"></span>
+            <span class="diagram-param-tag">${p.tag}:</span>
+            <span class="diagram-param-name">${p.name}</span>
+            ${isKnown ? '<span class="diagram-known-badge">Known</span>' : ''}
+          </div>
+          <input type="text" class="diagram-param-input" data-key="${p.key}" value="${this.escapeHtml(name)}" placeholder="${p.defaultName}" spellcheck="false" title="Customize Revit parameter name">
+        </div>
+      `;
+    });
+
+    container.innerHTML = html;
+
+    // Attach click to toggle known parameter
+    container.querySelectorAll('.diagram-param-meta').forEach(el => {
+      el.addEventListener('click', () => {
+        const row = el.closest('.diagram-param-row');
+        if (row) {
+          SoundEngine.playClick();
+          this.toggleArcLock(row.dataset.key);
+        }
+      });
+    });
+
+    // Attach input listeners to update formulas live
+    container.querySelectorAll('.diagram-param-input').forEach(inp => {
+      inp.addEventListener('input', (e) => {
+        const key = inp.dataset.key;
+        const val = inp.value.trim() || this.arcState.paramList.find(p => p.key === key).defaultName;
+        this.arcState.names[key] = val;
+        this.solveArcEngine();
+        this.updateFormulaSnippetsOnly();
+      });
+    });
+  },
+
+  // Modern copy handler with SVG icon feedback
+  copyParamFormula(formula, btn) {
+    if (!formula) return;
+    this.copyFormula(formula);
+    if (!btn) return;
+    btn.classList.add('copied');
+    btn.innerHTML = `
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="20 6 9 17 4 12"></polyline>
+      </svg>
+      <span>Copied!</span>
+    `;
+    setTimeout(() => {
+      btn.classList.remove('copied');
+      btn.innerHTML = `
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+        </svg>
+        <span>Copy</span>
+      `;
+    }, 1800);
+  },
+
+  // Update formula snippets without losing input focus
+  updateFormulaSnippetsOnly() {
+    const locked = this.arcState.locked;
+    const isLocked = k => locked.includes(k);
+
+    this.arcState.paramList.forEach(p => {
+      if (!isLocked(p.key)) {
+        const formula = this.arcState.formulas[p.key];
+        const row = document.querySelector(`.arc-param-row:has([data-key="${p.key}"])`);
+        if (row) {
+          const code = row.querySelector('.formula-syntax-code');
+          const copyBtn = row.querySelector('.btn-copy-param-formula');
+          if (code) code.textContent = `= ${formula}`;
+          if (copyBtn) copyBtn.dataset.formula = formula;
+        }
+      }
+    });
+  },
+
+  activeMainTab: 'geometry',
+  activeGeomSub: 'arc',
+  activeCatFilter: 'all',
+
+  // Arc default parameters & interactive state
+  arc: {
+    knowns: ['c', 'h'], // Active 2 known parameters: 'c', 'h', 'R', 's', 'theta'
+    c: 72,              // 6'-0"
+    h: 18,              // 1'-6"
+    radius: 45,         // 3'-9"
+    angle: 106.26,      // 106.26 deg
+    length: 83.45,      // 6'-11 7/16"
+    d: 27               // R - h = 2'-3"
+  },
+
+  setArcKnown(p) {
+    if (!['c', 'h', 'R', 's', 'theta'].includes(p)) return;
+    if (this.arc.knowns.includes(p)) {
+      // If already known, keep it
+      return;
+    }
+    // Shift oldest out, add new known
+    this.arc.knowns = [this.arc.knowns[1], p];
+    this.renderArcInputs();
+    this.solveArc();
+  },
+
+  setArcKnownPair(p1, p2) {
+    if (p1 === p2) return;
+    this.arc.knowns = [p1, p2];
+    this.renderArcInputs();
+    this.solveArc();
+  },
+
+
+  // Triangle default parameters
+  tri: {
+    mode: 'base_height',
+    base: 144,      // 12'-0"
+    height: 48,     // 4'-0"
+    hyp: 151.79,
+    angle: 18.43,
+    pitch: 4
+  },
+
+  // Polygon default parameters
+  poly: {
+    mode: 'sides_radius',
+    sides: 6,
+    radius: 36,     // 3'-0"
+    sideLen: 36,
+    apothem: 31.18
+  },
+
+  // Stairs default parameters
+  stairs: {
+    totalRise: 108, // 9'-0"
+    maxRiser: 7.75
+  },
+
+  // Arrays default parameters
+  arrays: {
+    length: 144,    // 12'-0"
+    targetSpacing: 16,
+    margin: 2
+  },
+
+  // Comprehensive Formula Database (28 Essential Formulas)
+  formulas: [
+    {
+      id: 'simple-if',
+      title: 'Simple IF Conditional',
+      category: 'conditional',
+      syntax: 'if(Width > 6\', 2\' 6", 1\' 8")',
+      desc: 'Evaluates a condition and returns the first value if true, second value if false.',
+      example: 'if(Length < 900 mm, 500 mm, 1000 mm)',
+      rule: 'Target parameter type must match the return type (Length, Integer, etc.).'
+    },
+    {
+      id: 'nested-if',
+      title: 'Nested Multi-Branch IF',
+      category: 'conditional',
+      syntax: 'if(Load > 100, 12", if(Load > 50, 10", 8"))',
+      desc: 'Tests multiple thresholds sequentially from highest to lowest.',
+      example: 'if(Width > 10\', 4, if(Width > 6\', 3, 2))',
+      rule: 'Make sure every opened "if(" has a matching closing ")" at the end.'
+    },
+    {
+      id: 'logical-and',
+      title: 'Logical AND (Multiple True Conditions)',
+      category: 'conditional',
+      syntax: 'if(and(Width > 3\', Height > 7\'), 1, 0)',
+      desc: 'Returns true only if ALL comma-separated conditions inside and() are met.',
+      example: 'if(and(GlassWidth > 2\', GlassHeight > 5\'), "Tempered", "Standard")',
+      rule: 'Revit uses function syntax: and(condition1, condition2).'
+    },
+    {
+      id: 'logical-or',
+      title: 'Logical OR (Any Condition True)',
+      category: 'conditional',
+      syntax: 'if(or(IsCorner, IsEnd), PostThickness * 2, PostThickness)',
+      desc: 'Returns true if AT LEAST ONE condition inside or() is met.',
+      example: 'if(or(Width > 8\', Height > 9\'), 1 < 2, 1 > 2)',
+      rule: 'Supports two or more conditions: or(cond1, cond2, cond3).'
+    },
+    {
+      id: 'logical-not',
+      title: 'Logical NOT (Invert Condition)',
+      category: 'conditional',
+      syntax: 'if(not(ShowHardware), 0", 1.5")',
+      desc: 'Inverts a boolean check or Yes/No parameter state.',
+      example: 'HideTrim = not(ShowTrim)',
+      rule: 'Can wrap direct parameters: not(ParamName).'
+    },
+    {
+      id: 'less-than-equal',
+      title: 'Less Than or Equal (<=) Workaround',
+      category: 'conditional',
+      syntax: 'if(not(Width > 4\'), "Single Door", "Double Door")',
+      desc: 'Revit does NOT have a <= operator. Use not(A > B) to achieve <=.',
+      example: 'if(not(Length > 10\'), 2, 3)',
+      rule: 'Critical: Revit syntax rejects "<=" and ">=" as illegal operators.'
+    },
+    {
+      id: 'greater-than-equal',
+      title: 'Greater Than or Equal (>=) Workaround',
+      category: 'conditional',
+      syntax: 'if(not(Width < 3\'), 1 < 2, 1 > 2)',
+      desc: 'Revit does NOT have a >= operator. Use not(A < B) to achieve >=.',
+      example: 'if(not(Height < 8\'), "Transom Required", "Standard Header")',
+      rule: 'Write not(A < B) instead of A >= B.'
+    },
+    {
+      id: 'clamp-min-max',
+      title: 'Safe Min-Max Clamping Rule',
+      category: 'conditional',
+      syntax: 'if(UserVal < MinVal, MinVal, if(UserVal > MaxVal, MaxVal, UserVal))',
+      desc: 'Prevents family breaking by clamping user input within safe fabrication bounds.',
+      example: 'if(Width < 2\', 2\', if(Width > 10\', 10\', Width))',
+      rule: 'Essential for public content to keep families from breaking when over-flexed.'
+    },
+    {
+      id: 'yesno-always-true',
+      title: 'Force Yes/No Permanently Checked',
+      category: 'yesno',
+      syntax: '1 < 2',
+      desc: 'Locks a Yes/No parameter so it is always checked and grayed out.',
+      example: 'In Yes/No formula field: 1 < 2',
+      rule: 'Standard Revit convention for read-only True.'
+    },
+    {
+      id: 'yesno-always-false',
+      title: 'Force Yes/No Permanently Unchecked',
+      category: 'yesno',
+      syntax: '1 > 2',
+      desc: 'Locks a Yes/No parameter so it is always unchecked and grayed out.',
+      example: 'In Yes/No formula field: 1 > 2',
+      rule: 'Standard Revit convention for read-only False.'
+    },
+    {
+      id: 'yesno-dimension-driven',
+      title: 'Dimension-Driven Visibility',
+      category: 'yesno',
+      syntax: 'Width > 4\'',
+      desc: 'Automatically checks the Yes/No box if dimension exceeds threshold.',
+      example: 'ShowCenterMullion = Width > 48"',
+      rule: 'No "if()" required; writing the comparison directly evaluates to Yes/No.'
+    },
+    {
+      id: 'yesno-inverted',
+      title: 'Inverted Yes/No Toggle',
+      category: 'yesno',
+      syntax: 'not(ShowExteriorTrim)',
+      desc: 'Makes one checkbox the exact opposite of another.',
+      example: 'ShowInteriorOnly = not(ShowBothSides)',
+      rule: 'Eliminates redundant user clicks in family type dialog.'
+    },
+    {
+      id: 'units-length-to-number',
+      title: 'Fix: Length to Unitless Number',
+      category: 'units',
+      syntax: 'LengthParameter / 1\'',
+      desc: 'Strips length units to prevent "Inconsistent Units" when storing into Integer/Number.',
+      example: 'NumBays = round(TotalLength / 1\')',
+      rule: 'Use Length / 1\' for Imperial or Length / 1mm for Metric.'
+    },
+    {
+      id: 'units-area-to-number',
+      title: 'Fix: Area to Unitless Number',
+      category: 'units',
+      syntax: 'AreaParameter / (1\' * 1\')',
+      desc: 'Strips area units (SF or m²) for material cost or tile count formulas.',
+      example: 'TileBoxes = roundup(FloorArea / (1\' * 1\') / 20)',
+      rule: 'Revit requires dividing by unit area (1\' * 1\') or 1 SF.'
+    },
+    {
+      id: 'units-volume-to-number',
+      title: 'Fix: Volume to Unitless Number',
+      category: 'units',
+      syntax: 'VolumeParameter / (1\' * 1\' * 1\')',
+      desc: 'Strips volume units (CF or m³) for truckload or weight calculations.',
+      example: 'ConcreteYards = Volume / (1\' * 1\' * 1\') / 27',
+      rule: 'Divide by (1\' * 1\' * 1\') or 1 CF.'
+    },
+    {
+      id: 'units-number-to-length',
+      title: 'Fix: Unitless Number to Length',
+      category: 'units',
+      syntax: 'NumberParameter * 1\'',
+      desc: 'Converts an integer or decimal factor into a valid Revit Length dimension.',
+      example: 'StepRise = StepIndex * 7.5"',
+      rule: 'Multiply by standard unit dimension (1\', 1", 1mm).'
+    },
+    {
+      id: 'round-standard',
+      title: 'Standard Round (Nearest Integer)',
+      category: 'rounding',
+      syntax: 'round(Length / 1\')',
+      desc: 'Rounds half-up to the nearest whole integer.',
+      example: 'round(2.6) = 3, round(2.4) = 2',
+      rule: 'Argument inside round() must be unitless.'
+    },
+    {
+      id: 'round-up',
+      title: 'Round Up (Ceiling / Material Orders)',
+      category: 'rounding',
+      syntax: 'roundup(TotalItems / 10)',
+      desc: 'Always rounds up to the next highest integer (ordering sheets, boxes, studs).',
+      example: 'StudsCount = roundup(WallLength / 16") + 1',
+      rule: 'Essential for estimating to ensure you never run short on materials.'
+    },
+    {
+      id: 'round-down',
+      title: 'Round Down (Floor / Maximum Fit)',
+      category: 'rounding',
+      syntax: 'rounddown(RoomLength / DeskWidth)',
+      desc: 'Always rounds down to the nearest integer below (how many fit).',
+      example: 'rounddown(AvailableSpan / BayWidth)',
+      rule: 'Guarantees elements do not overflow the bounding enclosure.'
+    },
+    {
+      id: 'round-to-increment',
+      title: 'Round to Nearest Increment (1/8", 1", 50mm)',
+      category: 'rounding',
+      syntax: 'round(Dimension / Increment) * Increment',
+      desc: 'Snaps any floating parametric dimension to a modular manufacturing increment.',
+      example: 'round(PanelWidth / 0.125") * 0.125"',
+      rule: 'Works for 1/16", 1/8", 1/4", 1", or metric 50mm modules.'
+    },
+    {
+      id: 'math-pi-circumference',
+      title: 'Pi () & Circumference',
+      category: 'rounding',
+      syntax: '2 * pi() * Radius',
+      desc: 'Calculates perimeter of a circular element.',
+      example: 'Circumference = pi() * Diameter',
+      rule: 'pi() requires empty parentheses in Revit.'
+    },
+    {
+      id: 'math-sqrt-pythagoras',
+      title: 'Square Root & Pythagoras',
+      category: 'rounding',
+      syntax: 'sqrt(Width ^ 2 + Height ^ 2)',
+      desc: 'Calculates the diagonal / hypotenuse of two perpendicular dimensions.',
+      example: 'Diagonal = sqrt(Length ^ 2 + Width ^ 2)',
+      rule: 'Revit recognizes Length ^ 2 as Area, and sqrt(Area) returns Length.'
+    },
+    {
+      id: 'trig-slope-angle',
+      title: 'Roof Pitch to Slope Angle (atan)',
+      category: 'trig',
+      syntax: 'atan(Rise / Run)',
+      desc: 'Converts rise over run into an Angle parameter in degrees.',
+      example: 'SlopeAngle = atan(6" / 12")',
+      rule: 'Revit evaluates all trigonometric functions in degrees, not radians.'
+    },
+    {
+      id: 'trig-height-from-angle',
+      title: 'Height from Run & Slope Angle (tan)',
+      category: 'trig',
+      syntax: 'Run * tan(SlopeAngle)',
+      desc: 'Calculates vertical rise given horizontal distance and roof/ramp angle.',
+      example: 'Rise = 12\' * tan(SlopeAngle)',
+      rule: 'SlopeAngle must be of parameter type "Angle".'
+    },
+    {
+      id: 'trig-hyp-from-cos',
+      title: 'Rafter Length from Run & Angle (cos)',
+      category: 'trig',
+      syntax: 'Run / cos(SlopeAngle)',
+      desc: 'Calculates true sloped rafter or stringer hypotenuse length.',
+      example: 'RafterLength = HalfSpan / cos(RoofPitchAngle)',
+      rule: 'cos(0°) = 1, cos(90°) = 0; guard against 90° division.'
+    },
+    {
+      id: 'array-safety-count',
+      title: 'Break-Proof Array Count (Never < 2)',
+      category: 'safety',
+      syntax: 'if(round(Length / Spacing) < 2, 2, round(Length / Spacing))',
+      desc: 'Prevents Revit family breakdown error: arrays break when count is less than 2.',
+      example: 'Array_Count = if(Calc_Count < 2, 2, Calc_Count)',
+      rule: 'Most famous Revit family bug fix from Paul Aubin & Klaus Munkholm.'
+    },
+    {
+      id: 'array-even-spacing',
+      title: 'Actual Even Spacing Between Elements',
+      category: 'safety',
+      syntax: '(Length - (2 * EndOffset)) / (ArrayCount - 1)',
+      desc: 'Calculates exact center-to-center spacing across an array with end margins.',
+      example: 'Spacing = (TotalLength - 4") / (MullionCount - 1)',
+      rule: 'Divide by (ArrayCount - 1) for interior intervals between end posts.'
+    },
+    {
+      id: 'strings-conditional-label',
+      title: 'Conditional Text / String Label',
+      category: 'strings',
+      syntax: 'if(FireRated, "1-HOUR RATED", "NON-RATED")',
+      desc: 'Dynamically updates text schedules or callouts based on Yes/No parameters.',
+      example: 'if(Width > 3\', "Type B - Wide", "Type A - Standard")',
+      rule: 'Text values inside formulas must be wrapped in double quotes "".'
+    }
+  ],
+
+  init() {
+    if (this.isInitialized) {
+      this.render();
+      return;
+    }
+    this.isInitialized = true;
+
+    this.bindEvents();
+    this.solveArcEngine();
+    this.renderArcWheel();
+    this.renderArcTable();
+    this.renderDiagramParamMapping();
+    this.solveTriangle();
+    this.solvePolygon();
+    this.solveStairs();
+    this.solveArrays();
+    this.renderCheatSheet();
+  },
+
+  bindEvents() {
+    // 1. Main Nav Tabs
+    document.querySelectorAll('.revit-nav-tab').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const tab = btn.dataset.revitTab;
+        this.activeMainTab = tab;
+        document.querySelectorAll('.revit-nav-tab').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+
+        document.querySelectorAll('.revit-tab-content').forEach(c => c.style.display = 'none');
+        const target = document.getElementById(`revitTab-${tab}`);
+        if (target) target.style.display = 'block';
+
+        if (tab === 'geometry') this.renderGeomSub();
+      });
+    });
+
+    // 2. Geometry Sub-nav Pills
+    document.querySelectorAll('.revit-subpill').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const sub = btn.dataset.geomSub;
+        this.activeGeomSub = sub;
+        document.querySelectorAll('.revit-subpill').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+
+        document.querySelectorAll('.geom-sub-section').forEach(s => s.style.display = 'none');
+        const target = document.getElementById(`geomSec-${sub}`);
+        if (target) target.style.display = 'block';
+
+        this.renderGeomSub();
+      });
+    });
+
+    // 3. Arc Solvers Inputs & Listeners
+    const arcMode = document.getElementById('arcSolveMode');
+    if (arcMode) {
+      arcMode.addEventListener('change', (e) => {
+        const parts = arcMode.value.split('_');
+        if (parts.length === 2) {
+          this.setArcKnownPair(parts[0], parts[1]);
+        }
+      });
+    }
+
+    // Parameter name mapping inputs (live sync to diagram)
+    ['paramArcChord', 'paramArcRise', 'paramArcRadius', 'paramArcAngle', 'paramArcLength'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('input', () => {
+        this.solveArc();
+      });
+    });
+
+    // Known Parameter Selector Pills (c, h, R, s, theta)
+    document.querySelectorAll('.arc-param-pill').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const p = btn.dataset.p;
+        this.setArcKnown(p);
+      });
+    });
+
+    // 4. Triangle Solvers Inputs & Listeners
+    const triMode = document.getElementById('triSolveMode');
+    if (triMode) {
+      triMode.addEventListener('change', (e) => {
+        this.tri.mode = triMode.value;
+        this.renderTriInputs();
+        this.solveTriangle();
+      });
+    }
+
+    ['paramTriBase', 'paramTriHeight', 'paramTriHyp', 'paramTriAngle', 'paramTriPitch'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('input', () => this.solveTriangle());
+    });
+
+    // 5. Polygon Solvers
+    const polyMode = document.getElementById('polySolveMode');
+    if (polyMode) {
+      polyMode.addEventListener('change', () => {
+        this.poly.mode = polyMode.value;
+        this.renderPolyInputs();
+        this.solvePolygon();
+      });
+    }
+    ['paramPolySides', 'paramPolyRadius', 'paramPolySideLen', 'paramPolyApothem'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('input', () => this.solvePolygon());
+    });
+
+    // 6. Stairs Solvers
+    ['paramStairTotalRise', 'paramStairMaxRiser', 'paramStairRiserCount', 'paramStairActualRiser', 'paramStairTreadRun'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('input', () => this.solveStairs());
+    });
+
+    // 7. Arrays Solvers
+    ['paramArrayLength', 'paramArraySpacing', 'paramArrayMargin', 'testArrayLength', 'testArraySpacing', 'testArrayMargin'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('input', () => this.solveArrays());
+    });
+
+    // 8. Cheat Sheet Search & Filter Pills
+    const searchInput = document.getElementById('revitFormulaSearch');
+    if (searchInput) {
+      searchInput.addEventListener('input', (e) => {
+        this.filterCheatSheet();
+      });
+    }
+
+    const clearSearch = document.getElementById('revitSearchClearBtn');
+    if (clearSearch) {
+      clearSearch.addEventListener('click', () => {
+        if (searchInput) {
+          searchInput.value = '';
+          this.filterCheatSheet();
+        }
+      });
+    }
+
+    document.querySelectorAll('.revit-filter-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.revit-filter-pill').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        this.activeCatFilter = btn.dataset.cat || 'all';
+        this.filterCheatSheet();
+      });
+    });
+
+    this.renderArcInputs();
+    this.renderTriInputs();
+    this.renderPolyInputs();
+    this.renderStairsInputs();
+  },
+
+  renderGeomSub() {
+    if (this.activeGeomSub === 'arc') {
+      this.solveArcEngine();
+      this.renderArcWheel();
+      this.renderArcTable();
+      this.renderDiagramParamMapping();
+    }
+    else if (this.activeGeomSub === 'triangle') this.solveTriangle();
+    else if (this.activeGeomSub === 'polygon') this.solvePolygon();
+    else if (this.activeGeomSub === 'stairs') this.solveStairs();
+  },
+
+  // --------------------------------------------------------------------------
+  // ARC GEOMETRY SOLVER (Full Round Circle Diagram & All 10 Known Pairs)
+  // --------------------------------------------------------------------------
+  renderArcInputs() {
+    const container = document.getElementById('arcTestInputs');
+    if (!container) return;
+
+    const [k1, k2] = this.arc.knowns;
+    const pChord = document.getElementById('paramArcChord')?.value.trim() || 'Width';
+    const pRise = document.getElementById('paramArcRise')?.value.trim() || 'Rise';
+    const pRadius = document.getElementById('paramArcRadius')?.value.trim() || 'Radius';
+    const pAngle = document.getElementById('paramArcAngle')?.value.trim() || 'ArcAngle';
+    const pLength = document.getElementById('paramArcLength')?.value.trim() || 'ArcLength';
+
+    const getFieldInfo = (key) => {
+      switch (key) {
+        case 'c': return { id: 'testArcChord', label: `Known Chord (c) [${pChord}]:`, def: "6' 0\"", isAngle: false };
+        case 'h': return { id: 'testArcRise', label: `Known Rise / Sagitta (h) [${pRise}]:`, def: "1' 6\"", isAngle: false };
+        case 'R': return { id: 'testArcRadius', label: `Known Radius (R) [${pRadius}]:`, def: "3' 9\"", isAngle: false };
+        case 's': return { id: 'testArcLength', label: `Known Arc Length (s) [${pLength}]:`, def: "6' 11 7/16\"", isAngle: false };
+        case 'theta': return { id: 'testArcAngle', label: `Known Central Angle (θ) [${pAngle}]:`, def: "106.26", isAngle: true };
+      }
+    };
+
+    const f1 = getFieldInfo(k1);
+    const f2 = getFieldInfo(k2);
+
+    container.innerHTML = `
+      <div class="input-field">
+        <label class="fluent-label">${f1.label}</label>
+        <input type="${f1.isAngle ? 'number' : 'text'}" id="${f1.id}" class="fluent-input" value="${f1.def}" ${f1.isAngle ? 'step="0.1" min="1" max="359"' : ''}>
+      </div>
+      <div class="input-field">
+        <label class="fluent-label">${f2.label}</label>
+        <input type="${f2.isAngle ? 'number' : 'text'}" id="${f2.id}" class="fluent-input" value="${f2.def}" ${f2.isAngle ? 'step="0.1" min="1" max="359"' : ''}>
+      </div>
+    `;
+
+    // Update Pills Bar active states
+    document.querySelectorAll('.arc-param-pill').forEach(btn => {
+      const p = btn.dataset.p;
+      if (this.arc.knowns.includes(p)) {
+        btn.classList.add('active');
+      } else {
+        btn.classList.remove('active');
+      }
+    });
+
+    // Update Dropdown if present
+    const arcMode = document.getElementById('arcSolveMode');
+    if (arcMode) {
+      const sortedPair = [k1, k2].sort().join('_');
+      for (let i = 0; i < arcMode.options.length; i++) {
+        const optVal = arcMode.options[i].value;
+        const optSorted = optVal.split('_').sort().join('_');
+        if (optSorted === sortedPair) {
+          arcMode.selectedIndex = i;
+          break;
+        }
+      }
+    }
+
+    // Update Known Badge
+    const badge = document.getElementById('arcKnownBadge');
+    if (badge) {
+      badge.textContent = `Known: ${k1} + ${k2}`;
+    }
+
+    container.querySelectorAll('input').forEach(inp => {
+      inp.addEventListener('input', () => this.solveArc());
+    });
+  },
+
+  solveArc() {
+    const pChord = document.getElementById('paramArcChord')?.value.trim() || 'Width';
+    const pRise = document.getElementById('paramArcRise')?.value.trim() || 'Rise';
+    const pRadius = document.getElementById('paramArcRadius')?.value.trim() || 'Radius';
+    const pAngle = document.getElementById('paramArcAngle')?.value.trim() || 'ArcAngle';
+    const pLength = document.getElementById('paramArcLength')?.value.trim() || 'ArcLength';
+
+    const parseDim = (val, def) => {
+      if (!val) return def;
+      if (typeof MathEngine !== 'undefined' && MathEngine.parseDimension) {
+        const parsed = MathEngine.parseDimension(val);
+        if (!isNaN(parsed) && parsed > 0) return parsed;
+      }
+      const num = parseFloat(val);
+      return !isNaN(num) && num > 0 ? num : def;
+    };
+
+    const [k1, k2] = this.arc.knowns;
+    const pairSet = new Set([k1, k2]);
+
+    let c = 72, h = 18, R = 45, thetaDeg = 106.26, s = 83.45, d = 27;
+
+    // Helper to read inputs
+    const readVal = (k, def) => {
+      switch (k) {
+        case 'c': return parseDim(document.getElementById('testArcChord')?.value, def);
+        case 'h': return parseDim(document.getElementById('testArcRise')?.value, def);
+        case 'R': return parseDim(document.getElementById('testArcRadius')?.value, def);
+        case 's': return parseDim(document.getElementById('testArcLength')?.value, def);
+        case 'theta': {
+          const val = parseFloat(document.getElementById('testArcAngle')?.value);
+          return (!isNaN(val) && val > 0 && val < 360) ? val : def;
+        }
+      }
+      return def;
+    };
+
+    if (pairSet.has('c') && pairSet.has('h')) {
+      c = readVal('c', 72);
+      h = readVal('h', 18);
+      R = (c * c + 4 * h * h) / (8 * h);
+      d = R - h;
+      const halfAngleRad = Math.asin(Math.min(1.0, (c / 2) / R));
+      thetaDeg = (2 * halfAngleRad * 180) / Math.PI;
+      s = (thetaDeg / 360) * 2 * Math.PI * R;
+    } else if (pairSet.has('c') && pairSet.has('R')) {
+      c = readVal('c', 72);
+      R = readVal('R', 45);
+      if (R < c / 2) R = c / 2 + 0.01;
+      d = Math.sqrt(Math.max(0, R * R - Math.pow(c / 2, 2)));
+      h = R - d;
+      const halfAngleRad = Math.asin(Math.min(1.0, (c / 2) / R));
+      thetaDeg = (2 * halfAngleRad * 180) / Math.PI;
+      s = (thetaDeg / 360) * 2 * Math.PI * R;
+    } else if (pairSet.has('R') && pairSet.has('h')) {
+      R = readVal('R', 45);
+      h = readVal('h', 18);
+      if (h > 2 * R) h = 2 * R - 0.01;
+      d = R - h;
+      c = 2 * Math.sqrt(Math.max(0, 2 * R * h - h * h));
+      const halfAngleRad = Math.asin(Math.min(1.0, (c / 2) / R));
+      thetaDeg = (2 * halfAngleRad * 180) / Math.PI;
+      s = (thetaDeg / 360) * 2 * Math.PI * R;
+    } else if (pairSet.has('R') && pairSet.has('theta')) {
+      R = readVal('R', 45);
+      thetaDeg = readVal('theta', 106.26);
+      const thetaRad = (thetaDeg * Math.PI) / 180;
+      c = 2 * R * Math.sin(thetaRad / 2);
+      h = R * (1 - Math.cos(thetaRad / 2));
+      d = R * Math.cos(thetaRad / 2);
+      s = (thetaDeg / 360) * 2 * Math.PI * R;
+    } else if (pairSet.has('c') && pairSet.has('theta')) {
+      c = readVal('c', 72);
+      thetaDeg = readVal('theta', 106.26);
+      const thetaRad = (thetaDeg * Math.PI) / 180;
+      R = (c / 2) / Math.sin(thetaRad / 2);
+      h = R * (1 - Math.cos(thetaRad / 2));
+      d = R * Math.cos(thetaRad / 2);
+      s = (thetaDeg / 360) * 2 * Math.PI * R;
+    } else if (pairSet.has('R') && pairSet.has('s')) {
+      R = readVal('R', 45);
+      s = readVal('s', 83.45);
+      const thetaRad = s / R;
+      thetaDeg = (thetaRad * 180) / Math.PI;
+      c = 2 * R * Math.sin(thetaRad / 2);
+      h = R * (1 - Math.cos(thetaRad / 2));
+      d = R * Math.cos(thetaRad / 2);
+    } else if (pairSet.has('s') && pairSet.has('theta')) {
+      s = readVal('s', 83.45);
+      thetaDeg = readVal('theta', 106.26);
+      const thetaRad = (thetaDeg * Math.PI) / 180;
+      R = s / thetaRad;
+      c = 2 * R * Math.sin(thetaRad / 2);
+      h = R * (1 - Math.cos(thetaRad / 2));
+      d = R * Math.cos(thetaRad / 2);
+    } else if (pairSet.has('h') && pairSet.has('theta')) {
+      h = readVal('h', 18);
+      thetaDeg = readVal('theta', 106.26);
+      const thetaRad = (thetaDeg * Math.PI) / 180;
+      R = h / (1 - Math.cos(thetaRad / 2));
+      c = 2 * R * Math.sin(thetaRad / 2);
+      d = R * Math.cos(thetaRad / 2);
+      s = (thetaDeg / 360) * 2 * Math.PI * R;
+    } else if (pairSet.has('c') && pairSet.has('s')) {
+      c = readVal('c', 72);
+      s = readVal('s', 83.45);
+      if (s < c) s = c * 1.05;
+      h = Math.sqrt(Math.max(0, 3 * c * (s - c) / 8));
+      R = (c * c + 4 * h * h) / (8 * h);
+      d = R - h;
+      thetaDeg = (s / (2 * Math.PI * R)) * 360;
+    } else if (pairSet.has('h') && pairSet.has('s')) {
+      h = readVal('h', 18);
+      s = readVal('s', 83.45);
+      c = Math.sqrt(Math.max(0, s * s - (16.0 / 3.0) * h * h));
+      R = (c * c + 4 * h * h) / (8 * h);
+      d = R - h;
+      thetaDeg = (s / (2 * Math.PI * R)) * 360;
+    }
+
+    this.arc.c = c;
+    this.arc.h = h;
+    this.arc.radius = R;
+    this.arc.angle = thetaDeg;
+    this.arc.length = s;
+    this.arc.d = d;
+
+    // Formatting helper
+    const fmt = (inches) => {
+      if (typeof MathEngine !== 'undefined' && MathEngine.formatFeetInchesExact) {
+        return MathEngine.formatFeetInchesExact(inches);
+      }
+      return inches.toFixed(2) + '"';
+    };
+
+    // Update Results Summary
+    const resultsEl = document.getElementById('arcResultsSummary');
+    if (resultsEl) {
+      resultsEl.innerHTML = `
+        <div class="result-chip"><span class="result-chip-label">c (Chord):</span> <span class="result-chip-val">${fmt(c)}</span></div>
+        <div class="result-chip"><span class="result-chip-label">h (Rise):</span> <span class="result-chip-val">${fmt(h)}</span></div>
+        <div class="result-chip"><span class="result-chip-label">R (Radius):</span> <span class="result-chip-val">${fmt(R)}</span></div>
+        <div class="result-chip"><span class="result-chip-label">s (Arc Length):</span> <span class="result-chip-val">${fmt(s)}</span></div>
+        <div class="result-chip"><span class="result-chip-label">θ (Angle):</span> <span class="result-chip-val">${thetaDeg.toFixed(2)}°</span></div>
+        <div class="result-chip"><span class="result-chip-label">d (R - h):</span> <span class="result-chip-val">${fmt(d)}</span></div>
+      `;
+    }
+
+    // Render Full Round Circle Diagram matching the user reference image
+    this.drawArcSvg(c, h, R, thetaDeg, s, d);
+
+    // Generate Revit Formulas based on the active 2 knowns
+    const listEl = document.getElementById('arcFormulasList');
+    if (listEl) {
+      const formulas = this.generateArcFormulas(k1, k2, pChord, pRise, pRadius, pAngle, pLength);
+      listEl.innerHTML = formulas.map(f => `
+        <div class="formula-card-item">
+          <div class="formula-card-header">
+            <span class="formula-param-name">
+              ${f.param}
+              <span class="param-type-badge">${f.type}</span>
+            </span>
+            <button type="button" class="btn-copy-formula" data-formula="${this.escapeHtml(f.formula)}">
+              📋 Copy Formula
+            </button>
+          </div>
+          <div class="formula-code-box">
+            <code class="formula-code-text">${this.escapeHtml(f.formula)}</code>
+          </div>
+          <p class="formula-note">${f.note}</p>
+        </div>
+      `).join('');
+
+      listEl.querySelectorAll('.btn-copy-formula').forEach(btn => {
+        btn.addEventListener('click', () => {
+          this.copyFormula(btn.dataset.formula);
+        });
+      });
+    }
+  },
+
+  generateArcFormulas(k1, k2, pChord, pRise, pRadius, pAngle, pLength) {
+    const pair = new Set([k1, k2]);
+
+    if (pair.has('c') && pair.has('h')) {
+      return [
+        {
+          param: pRadius,
+          type: 'Length',
+          formula: `(${pChord} ^ 2 + 4 * ${pRise} ^ 2) / (8 * ${pRise})`,
+          note: `Calculates Radius (${pRadius}) directly from Chord (${pChord}) and Rise (${pRise}).`
+        },
+        {
+          param: pAngle,
+          type: 'Angle',
+          formula: `2 * asin((${pChord} / 2) / ${pRadius})`,
+          note: `Calculates Central Angle (${pAngle}) in degrees.`
+        },
+        {
+          param: pLength,
+          type: 'Length',
+          formula: `(${pAngle} / 360°) * 2 * pi() * ${pRadius}`,
+          note: `Calculates Arc Length (${pLength}) from Angle and Radius.`
+        },
+        {
+          param: `${pLength}_Direct`,
+          type: 'Length (Huygens)',
+          formula: `(8 * sqrt(${pChord} ^ 2 / 4 + ${pRise} ^ 2) - ${pChord}) / 3`,
+          note: `Direct arc length without requiring an intermediate angle parameter.`
+        }
+      ];
+    } else if (pair.has('c') && pair.has('R')) {
+      return [
+        {
+          param: pRise,
+          type: 'Length',
+          formula: `${pRadius} - sqrt(${pRadius} ^ 2 - (${pChord} / 2) ^ 2)`,
+          note: `Calculates Sagitta / Rise (${pRise}) from Radius (${pRadius}) and Chord (${pChord}).`
+        },
+        {
+          param: pAngle,
+          type: 'Angle',
+          formula: `2 * asin((${pChord} / 2) / ${pRadius})`,
+          note: `Calculates Central Angle (${pAngle}) in degrees.`
+        },
+        {
+          param: pLength,
+          type: 'Length',
+          formula: `(${pAngle} / 360°) * 2 * pi() * ${pRadius}`,
+          note: `Calculates Arc Length (${pLength}).`
+        }
+      ];
+    } else if (pair.has('R') && pair.has('h')) {
+      return [
+        {
+          param: pChord,
+          type: 'Length',
+          formula: `2 * sqrt(2 * ${pRadius} * ${pRise} - ${pRise} ^ 2)`,
+          note: `Calculates Chord Span (${pChord}) from Radius (${pRadius}) and Rise (${pRise}).`
+        },
+        {
+          param: pAngle,
+          type: 'Angle',
+          formula: `2 * acos((${pRadius} - ${pRise}) / ${pRadius})`,
+          note: `Calculates Central Angle (${pAngle}) in degrees.`
+        },
+        {
+          param: pLength,
+          type: 'Length',
+          formula: `(${pAngle} / 360°) * 2 * pi() * ${pRadius}`,
+          note: `Calculates Arc Length (${pLength}).`
+        }
+      ];
+    } else if (pair.has('R') && pair.has('theta')) {
+      return [
+        {
+          param: pChord,
+          type: 'Length',
+          formula: `2 * ${pRadius} * sin(${pAngle} / 2)`,
+          note: `Calculates Chord Span (${pChord}) from Radius (${pRadius}) and Central Angle (${pAngle}).`
+        },
+        {
+          param: pRise,
+          type: 'Length',
+          formula: `${pRadius} * (1 - cos(${pAngle} / 2))`,
+          note: `Calculates Rise (${pRise}) from Radius and Angle.`
+        },
+        {
+          param: pLength,
+          type: 'Length',
+          formula: `(${pAngle} / 360°) * 2 * pi() * ${pRadius}`,
+          note: `Calculates Arc Length (${pLength}).`
+        }
+      ];
+    } else if (pair.has('c') && pair.has('theta')) {
+      return [
+        {
+          param: pRadius,
+          type: 'Length',
+          formula: `(${pChord} / 2) / sin(${pAngle} / 2)`,
+          note: `Calculates Radius (${pRadius}) from Chord (${pChord}) and Central Angle (${pAngle}).`
+        },
+        {
+          param: pRise,
+          type: 'Length',
+          formula: `${pRadius} * (1 - cos(${pAngle} / 2))`,
+          note: `Calculates Rise (${pRise}).`
+        },
+        {
+          param: pLength,
+          type: 'Length',
+          formula: `(${pAngle} / 360°) * 2 * pi() * ${pRadius}`,
+          note: `Calculates Arc Length (${pLength}).`
+        }
+      ];
+    } else if (pair.has('R') && pair.has('s')) {
+      return [
+        {
+          param: pAngle,
+          type: 'Angle',
+          formula: `(${pLength} / (2 * pi() * ${pRadius})) * 360°`,
+          note: `Calculates Central Angle (${pAngle}) in degrees from Arc Length and Radius.`
+        },
+        {
+          param: pChord,
+          type: 'Length',
+          formula: `2 * ${pRadius} * sin(${pAngle} / 2)`,
+          note: `Calculates Chord Span (${pChord}).`
+        },
+        {
+          param: pRise,
+          type: 'Length',
+          formula: `${pRadius} * (1 - cos(${pAngle} / 2))`,
+          note: `Calculates Rise (${pRise}).`
+        }
+      ];
+    } else if (pair.has('s') && pair.has('theta')) {
+      return [
+        {
+          param: pRadius,
+          type: 'Length',
+          formula: `${pLength} / ((${pAngle} / 360°) * 2 * pi())`,
+          note: `Calculates Radius (${pRadius}) from Arc Length and Central Angle.`
+        },
+        {
+          param: pChord,
+          type: 'Length',
+          formula: `2 * ${pRadius} * sin(${pAngle} / 2)`,
+          note: `Calculates Chord Span (${pChord}).`
+        },
+        {
+          param: pRise,
+          type: 'Length',
+          formula: `${pRadius} * (1 - cos(${pAngle} / 2))`,
+          note: `Calculates Rise (${pRise}).`
+        }
+      ];
+    } else if (pair.has('h') && pair.has('theta')) {
+      return [
+        {
+          param: pRadius,
+          type: 'Length',
+          formula: `${pRise} / (1 - cos(${pAngle} / 2))`,
+          note: `Calculates Radius (${pRadius}) from Rise and Central Angle.`
+        },
+        {
+          param: pChord,
+          type: 'Length',
+          formula: `2 * ${pRadius} * sin(${pAngle} / 2)`,
+          note: `Calculates Chord Span (${pChord}).`
+        },
+        {
+          param: pLength,
+          type: 'Length',
+          formula: `(${pAngle} / 360°) * 2 * pi() * ${pRadius}`,
+          note: `Calculates Arc Length (${pLength}).`
+        }
+      ];
+    } else {
+      // Default c + s or h + s
+      return [
+        {
+          param: pRadius,
+          type: 'Length',
+          formula: `(${pChord} ^ 2 + 4 * ${pRise} ^ 2) / (8 * ${pRise})`,
+          note: `Calculates true Radius (${pRadius}).`
+        },
+        {
+          param: pAngle,
+          type: 'Angle',
+          formula: `2 * asin((${pChord} / 2) / ${pRadius})`,
+          note: `Calculates Central Angle (${pAngle}).`
+        }
+      ];
+    }
+  },
+
+  drawArcSvg(c, h, R, angleDeg, s, d) {
+    const wrapper = document.getElementById('arcSvgWrapper');
+    if (!wrapper) return;
+
+    // Viewbox sized for complete circle diagram: 340 x 300
+    const vw = 340, vh = 300;
+    const cx = 175, cy = 160;
+    const rPx = 95; // Radius of full circle in px
+
+    const pChord = document.getElementById('paramArcChord')?.value.trim() || 'Width';
+    const pRise = document.getElementById('paramArcRise')?.value.trim() || 'Rise';
+    const pRadius = document.getElementById('paramArcRadius')?.value.trim() || 'Radius';
+    const pAngle = document.getElementById('paramArcAngle')?.value.trim() || 'ArcAngle';
+    const pLength = document.getElementById('paramArcLength')?.value.trim() || 'ArcLength';
+
+    // Format helper
+    const fmt = (val) => {
+      if (typeof MathEngine !== 'undefined' && MathEngine.formatFeetInchesExact) {
+        return MathEngine.formatFeetInchesExact(val);
+      }
+      return val.toFixed(1) + '"';
+    };
+
+    // Calculate geometry in SVG coordinates
+    // d is distance from center to chord: d = R - h
+    // Ratio d / R:
+    const dRatio = Math.max(-0.95, Math.min(0.95, d / Math.max(R, 0.001)));
+    const dPx = rPx * dRatio;
+    const yChord = cy - dPx;
+    const yTop = cy - rPx;
+
+    const halfAngleRad = Math.acos(Math.max(-1.0, Math.min(1.0, dRatio)));
+    const cPx = 2 * rPx * Math.sin(halfAngleRad);
+
+    const xLeft = cx - cPx / 2;
+    const xRight = cx + cPx / 2;
+
+    const largeArcFlag = angleDeg > 180 ? 1 : 0;
+    const greenSegmentPath = `M ${xLeft} ${yChord} A ${rPx} ${rPx} 0 ${largeArcFlag} 1 ${xRight} ${yChord} Z`;
+
+    // Outer arc dimension curve path (radius rPx + 14)
+    const rArcDim = rPx + 14;
+    const arcDimPath = `M ${cx - rArcDim * Math.sin(halfAngleRad)} ${cy - rArcDim * Math.cos(halfAngleRad)} A ${rArcDim} ${rArcDim} 0 ${largeArcFlag} 1 ${cx + rArcDim * Math.sin(halfAngleRad)} ${cy - rArcDim * Math.cos(halfAngleRad)}`;
+
+    // Angle theta arc at center (radius 24)
+    const rAngle = 24;
+    const xAng1 = cx - rAngle * Math.sin(halfAngleRad);
+    const yAng1 = cy - rAngle * Math.cos(halfAngleRad);
+    const xAng2 = cx + rAngle * Math.sin(halfAngleRad);
+    const yAng2 = cy - rAngle * Math.cos(halfAngleRad);
+    const angleArcPath = `M ${xAng1} ${yAng1} A ${rAngle} ${rAngle} 0 0 1 ${xAng2} ${yAng2}`;
+
+    // Radius dimension along right arm
+    const radMidX = cx + (rPx / 2) * Math.sin(halfAngleRad) + 14;
+    const radMidY = cy - (rPx / 2) * Math.cos(halfAngleRad) + 6;
+
+    // Helper to generate clickable interactive badge
+    const knowns = this.arc.knowns;
+    const renderBadge = (key, label, valStr, x, y, anchor = 'middle') => {
+      const isKnown = knowns.includes(key);
+      const bg = isKnown ? '#0078d4' : 'var(--bg-panel)';
+      const textFill = isKnown ? '#ffffff' : 'var(--text-primary)';
+      const stroke = isKnown ? '#0078d4' : 'var(--border-strong)';
+      const tagText = isKnown ? '✓ KNOWN' : '⚙ SOLVED';
+      const displayText = `${label}: ${valStr}`;
+      const boxW = Math.max(90, displayText.length * 6.5 + 24);
+
+      let rx = x - boxW / 2;
+      if (anchor === 'start') rx = x;
+      else if (anchor === 'end') rx = x - boxW;
+
+      return `
+        <g class="diag-interactive-btn" data-param="${key}" style="cursor: pointer;" transform="translate(${rx}, ${y - 10})">
+          <rect width="${boxW}" height="20" rx="10" fill="${bg}" stroke="${stroke}" stroke-width="${isKnown ? '2' : '1'}" filter="drop-shadow(0 1px 3px rgba(0,0,0,0.1))"/>
+          <text x="${boxW / 2}" y="13.5" fill="${textFill}" font-size="10" font-weight="${isKnown ? '700' : '600'}" text-anchor="middle" font-family="-apple-system, Segoe UI, Roboto, sans-serif">
+            ${displayText}
+          </text>
+        </g>
+      `;
+    };
+
+    wrapper.innerHTML = `
+      <svg viewBox="0 0 ${vw} ${vh}" xmlns="http://www.w3.org/2000/svg" style="width: 100%; height: 100%; display: block; user-select: none;">
+        <defs>
+          <marker id="arrowHead" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="4" markerHeight="4" orient="auto">
+            <path d="M 0 1 L 8 4 L 0 7 z" fill="var(--text-secondary)"/>
+          </marker>
+          <marker id="arrowHeadRev" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="4" markerHeight="4" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 4 L 0 7 z" fill="var(--text-secondary)"/>
+          </marker>
+        </defs>
+
+        <!-- Full Round Circle Outline -->
+        <circle cx="${cx}" cy="${cy}" r="${rPx}" fill="none" stroke="var(--border-strong)" stroke-width="1.8"/>
+
+        <!-- Shaded Circular Segment (Green) -->
+        <path d="${greenSegmentPath}" fill="rgba(74, 222, 128, 0.45)" stroke="#16a34a" stroke-width="2"/>
+
+        <!-- Chord Baseline (Dashed) -->
+        <line x1="${xLeft}" y1="${yChord}" x2="${xRight}" y2="${yChord}" stroke="#0284c7" stroke-width="2" stroke-dasharray="4,4"/>
+
+        <!-- Left Extension Lines (Top of circle, Chord, Center) -->
+        <line x1="28" y1="${yTop}" x2="${cx}" y2="${yTop}" stroke="var(--border-subtle)" stroke-width="1" stroke-dasharray="2,2"/>
+        <line x1="28" y1="${yChord}" x2="${xLeft}" y2="${yChord}" stroke="var(--border-subtle)" stroke-width="1" stroke-dasharray="2,2"/>
+        <line x1="28" y1="${cy}" x2="${cx}" y2="${cy}" stroke="var(--border-subtle)" stroke-width="1" stroke-dasharray="2,2"/>
+
+        <!-- Left Vertical Dimension Arrow for h (Rise) -->
+        <line x1="38" y1="${yTop + 5}" x2="38" y2="${yChord - 5}" stroke="var(--text-secondary)" stroke-width="1.2" marker-start="url(#arrowHeadRev)" marker-end="url(#arrowHead)"/>
+
+        <!-- Left Vertical Dimension Arrow for d (R - h) -->
+        <line x1="38" y1="${yChord + 5}" x2="38" y2="${cy - 5}" stroke="var(--text-secondary)" stroke-width="1.2" marker-start="url(#arrowHeadRev)" marker-end="url(#arrowHead)"/>
+        <text x="32" y="${(yChord + cy) / 2 + 3.5}" fill="var(--text-secondary)" font-size="9" font-weight="700" text-anchor="end">d</text>
+
+        <!-- Sector Radial Arms from Center to Chord Endpoints -->
+        <line x1="${cx}" y1="${cy}" x2="${xLeft}" y2="${yChord}" stroke="var(--text-primary)" stroke-width="1.5"/>
+        <line x1="${cx}" y1="${cy}" x2="${xRight}" y2="${yChord}" stroke="var(--text-primary)" stroke-width="1.5"/>
+        <circle cx="${cx}" cy="${cy}" r="3.5" fill="var(--text-primary)"/>
+
+        <!-- Center Angle Theta Arc -->
+        <path d="${angleArcPath}" fill="none" stroke="#ec4899" stroke-width="1.6"/>
+
+        <!-- Top Outer Curved Dimension Arrow for s (Arc Length) -->
+        <path d="${arcDimPath}" fill="none" stroke="#8b5cf6" stroke-width="1.2" marker-start="url(#arrowHeadRev)" marker-end="url(#arrowHead)"/>
+
+        <!-- Right Radial Dimension Arrow for R (Radius) -->
+        <line x1="${cx + 8 * Math.sin(halfAngleRad)}" y1="${cy - 8 * Math.cos(halfAngleRad)}" x2="${cx + (rPx - 8) * Math.sin(halfAngleRad)}" y2="${cy - (rPx - 8) * Math.cos(halfAngleRad)}" stroke="#10b981" stroke-width="1.2" marker-start="url(#arrowHeadRev)" marker-end="url(#arrowHead)"/>
+
+        <!-- ============================================== -->
+        <!-- INTERACTIVE PARAMETER BADGES (Clickable on SVG) -->
+        <!-- ============================================== -->
+
+        <!-- Chord 'c' Badge inside green segment -->
+        ${renderBadge('c', `c: ${pChord}`, fmt(c), cx, Math.max(yTop + 24, (yTop + yChord) / 2 + 4))}
+
+        <!-- Rise 'h' Badge on left dimension -->
+        ${renderBadge('h', `h: ${pRise}`, fmt(h), 52, (yTop + yChord) / 2 + 2, 'start')}
+
+        <!-- Radius 'R' Badge along right arm -->
+        ${renderBadge('R', `R: ${pRadius}`, fmt(R), radMidX + 10, radMidY, 'start')}
+
+        <!-- Arc Length 's' Badge above top crown -->
+        ${renderBadge('s', `s: ${pLength}`, fmt(s), cx, Math.max(12, yTop - 20))}
+
+        <!-- Central Angle 'theta' Badge at center -->
+        ${renderBadge('theta', `θ: ${pAngle}`, `${thetaDeg.toFixed(1)}°`, cx, cy + 26)}
+      </svg>
+    `;
+
+    // Attach click listeners to all interactive diagram badges
+    wrapper.querySelectorAll('.diag-interactive-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const p = btn.dataset.param;
+        this.setArcKnown(p);
+      });
+    });
+  },
+  // --------------------------------------------------------------------------
+  // RIGHT TRIANGLE & PITCH SOLVER (Trig Wheel / Formula Finder)
+  // --------------------------------------------------------------------------
+  renderTriInputs() {
+    const container = document.getElementById('triTestInputs');
+    if (!container) return;
+
+    if (this.tri.mode === 'base_height') {
+      container.innerHTML = `
+        <div class="input-field">
+          <label class="fluent-label">Test Base / Run (a):</label>
+          <input type="text" id="testTriBase" class="fluent-input" value="12' 0\"">
+        </div>
+        <div class="input-field">
+          <label class="fluent-label">Test Height / Rise (b):</label>
+          <input type="text" id="testTriHeight" class="fluent-input" value="4' 0\"">
+        </div>
+      `;
+    } else if (this.tri.mode === 'base_angle') {
+      container.innerHTML = `
+        <div class="input-field">
+          <label class="fluent-label">Test Base / Run (a):</label>
+          <input type="text" id="testTriBase" class="fluent-input" value="12' 0\"">
+        </div>
+        <div class="input-field">
+          <label class="fluent-label">Test Slope Angle (θ in °):</label>
+          <input type="number" id="testTriAngle" class="fluent-input" value="18.43" step="0.1">
+        </div>
+      `;
+    } else if (this.tri.mode === 'hyp_angle') {
+      container.innerHTML = `
+        <div class="input-field">
+          <label class="fluent-label">Test Hypotenuse (c):</label>
+          <input type="text" id="testTriHyp" class="fluent-input" value="12' 8\"">
+        </div>
+        <div class="input-field">
+          <label class="fluent-label">Test Slope Angle (θ in °):</label>
+          <input type="number" id="testTriAngle" class="fluent-input" value="18.43" step="0.1">
+        </div>
+      `;
+    }
+
+    container.querySelectorAll('input').forEach(inp => {
+      inp.addEventListener('input', () => this.solveTriangle());
+    });
+  },
+
+  solveTriangle() {
+    const pBase = document.getElementById('paramTriBase')?.value.trim() || 'Base';
+    const pHeight = document.getElementById('paramTriHeight')?.value.trim() || 'Height';
+    const pHyp = document.getElementById('paramTriHyp')?.value.trim() || 'Hypotenuse';
+    const pAngle = document.getElementById('paramTriAngle')?.value.trim() || 'SlopeAngle';
+    const pPitch = document.getElementById('paramTriPitch')?.value.trim() || 'RoofPitch';
+
+    let a = 144, b = 48, c = 151.79, angleDeg = 18.43, pitch = 4;
+
+    const parseDim = (val, def) => {
+      if (!val) return def;
+      if (typeof MathEngine !== 'undefined' && MathEngine.parseDimension) {
+        const parsed = MathEngine.parseDimension(val);
+        if (!isNaN(parsed) && parsed > 0) return parsed;
+      }
+      const num = parseFloat(val);
+      return !isNaN(num) && num > 0 ? num : def;
+    };
+
+    if (this.tri.mode === 'base_height') {
+      a = parseDim(document.getElementById('testTriBase')?.value, 144);
+      b = parseDim(document.getElementById('testTriHeight')?.value, 48);
+      c = Math.sqrt(a * a + b * b);
+      angleDeg = (Math.atan(b / a) * 180) / Math.PI;
+      pitch = (b / a) * 12;
+    } else if (this.tri.mode === 'base_angle') {
+      a = parseDim(document.getElementById('testTriBase')?.value, 144);
+      const angleInput = parseFloat(document.getElementById('testTriAngle')?.value);
+      angleDeg = !isNaN(angleInput) && angleInput > 0 ? Math.min(89.9, angleInput) : 18.43;
+      const rad = (angleDeg * Math.PI) / 180;
+      b = a * Math.tan(rad);
+      c = a / Math.cos(rad);
+      pitch = (b / a) * 12;
+    } else if (this.tri.mode === 'hyp_angle') {
+      c = parseDim(document.getElementById('testTriHyp')?.value, 151.79);
+      const angleInput = parseFloat(document.getElementById('testTriAngle')?.value);
+      angleDeg = !isNaN(angleInput) && angleInput > 0 ? Math.min(89.9, angleInput) : 18.43;
+      const rad = (angleDeg * Math.PI) / 180;
+      a = c * Math.cos(rad);
+      b = c * Math.sin(rad);
+      pitch = (b / a) * 12;
+    }
+
+    this.tri.base = a;
+    this.tri.height = b;
+    this.tri.hyp = c;
+    this.tri.angle = angleDeg;
+    this.tri.pitch = pitch;
+
+    const fmt = (inches) => {
+      if (typeof MathEngine !== 'undefined' && MathEngine.formatFeetInchesExact) return MathEngine.formatFeetInchesExact(inches);
+      return inches.toFixed(2) + '"';
+    };
+
+    const resultsEl = document.getElementById('triResultsSummary');
+    if (resultsEl) {
+      resultsEl.innerHTML = `
+        <div class="result-chip"><span class="result-chip-label">Hypotenuse:</span> <span class="result-chip-val">${fmt(c)}</span></div>
+        <div class="result-chip"><span class="result-chip-label">Angle:</span> <span class="result-chip-val">${angleDeg.toFixed(2)}°</span></div>
+        <div class="result-chip"><span class="result-chip-label">Roof Pitch:</span> <span class="result-chip-val">${pitch.toFixed(2)}" / 12"</span></div>
+      `;
+    }
+
+    this.drawTriangleSvg(a, b, c);
+
+    const listEl = document.getElementById('triFormulasList');
+    if (listEl) {
+      let formulas = [];
+      if (this.tri.mode === 'base_height') {
+        formulas = [
+          {
+            param: pHyp,
+            type: 'Length',
+            formula: `sqrt(${pBase} ^ 2 + ${pHeight} ^ 2)`,
+            note: 'Pythagorean hypotenuse / true rafter span length.'
+          },
+          {
+            param: pAngle,
+            type: 'Angle',
+            formula: `atan(${pHeight} / ${pBase})`,
+            note: 'Calculates slope angle in degrees from rise over run.'
+          },
+          {
+            param: pPitch,
+            type: 'Number (Pitch)',
+            formula: `(${pHeight} / ${pBase}) * 12"`,
+            note: 'Calculates roof pitch rise per 12" horizontal run.'
+          }
+        ];
+      } else if (this.tri.mode === 'base_angle') {
+        formulas = [
+          {
+            param: pHeight,
+            type: 'Length',
+            formula: `${pBase} * tan(${pAngle})`,
+            note: 'Calculates vertical height from run and slope angle.'
+          },
+          {
+            param: pHyp,
+            type: 'Length',
+            formula: `${pBase} / cos(${pAngle})`,
+            note: 'Calculates sloped rafter hypotenuse length.'
+          }
+        ];
+      } else if (this.tri.mode === 'hyp_angle') {
+        formulas = [
+          {
+            param: pBase,
+            type: 'Length',
+            formula: `${pHyp} * cos(${pAngle})`,
+            note: 'Calculates horizontal base / run.'
+          },
+          {
+            param: pHeight,
+            type: 'Length',
+            formula: `${pHyp} * sin(${pAngle})`,
+            note: 'Calculates vertical height / rise.'
+          }
+        ];
+      }
+
+      listEl.innerHTML = formulas.map(f => `
+        <div class="formula-card-item">
+          <div class="formula-card-header">
+            <span class="formula-param-name">${f.param} <span class="param-type-badge">${f.type}</span></span>
+            <button type="button" class="btn-copy-formula" data-formula="${this.escapeHtml(f.formula)}">📋 Copy Formula</button>
+          </div>
+          <div class="formula-code-box"><code class="formula-code-text">${this.escapeHtml(f.formula)}</code></div>
+          <p class="formula-note">${f.note}</p>
+        </div>
+      `).join('');
+
+      listEl.querySelectorAll('.btn-copy-formula').forEach(btn => {
+        btn.addEventListener('click', () => this.copyFormula(btn.dataset.formula));
+      });
+    }
+  },
+
+  drawTriangleSvg(a, b, c) {
+    const wrapper = document.getElementById('triSvgWrapper');
+    if (!wrapper) return;
+
+    const vw = 400, vh = 200;
+    const margin = 35;
+    const scale = Math.min((vw - 2 * margin) / a, (vh - 2 * margin) / b);
+
+    const basePx = a * scale;
+    const heightPx = b * scale;
+
+    const x0 = (vw - basePx) / 2;
+    const y0 = vh - margin;
+    const x1 = x0 + basePx;
+    const y1 = y0;
+    const x2 = x1;
+    const y2 = y0 - heightPx;
+
+    wrapper.innerHTML = `
+      <svg viewBox="0 0 ${vw} ${vh}" xmlns="http://www.w3.org/2000/svg">
+        <!-- Right angle mark -->
+        <rect x="${x1 - 12}" y="${y0 - 12}" width="12" height="12" fill="none" stroke="var(--border-strong)" stroke-width="1.5"/>
+
+        <!-- Triangle Legs -->
+        <line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="#0284c7" stroke-width="3"/>
+        <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#f59e0b" stroke-width="3"/>
+        <line x1="${x0}" y1="${y0}" x2="${x2}" y2="${y2}" stroke="#10b981" stroke-width="3.5"/>
+
+        <circle cx="${x0}" cy="${y0}" r="4" fill="#0284c7"/>
+        <circle cx="${x1}" cy="${y1}" r="4" fill="#f59e0b"/>
+        <circle cx="${x2}" cy="${y2}" r="4" fill="#10b981"/>
+
+        <!-- Labels -->
+        <text x="${(x0 + x1) / 2}" y="${y0 + 16}" fill="#0284c7" font-size="11" font-weight="700" text-anchor="middle">Base = ${a.toFixed(1)}"</text>
+        <text x="${x1 + 8}" y="${(y1 + y2) / 2}" fill="#f59e0b" font-size="11" font-weight="700" text-anchor="start">Height = ${b.toFixed(1)}"</text>
+        <text x="${(x0 + x2) / 2 - 10}" y="${(y0 + y2) / 2 - 8}" fill="#10b981" font-size="11" font-weight="700" text-anchor="end">Hyp = ${c.toFixed(1)}"</text>
+      </svg>
+    `;
+  },
+
+  // --------------------------------------------------------------------------
+  // REGULAR POLYGON SOLVER
+  // --------------------------------------------------------------------------
+  renderPolyInputs() {
+    const container = document.getElementById('polyTestInputs');
+    if (!container) return;
+
+    if (this.poly.mode === 'sides_radius') {
+      container.innerHTML = `
+        <div class="input-field">
+          <label class="fluent-label">Number of Sides (N):</label>
+          <input type="number" id="testPolySides" class="fluent-input" value="6" min="3" max="64">
+        </div>
+        <div class="input-field">
+          <label class="fluent-label">Test Radius (R):</label>
+          <input type="text" id="testPolyRadius" class="fluent-input" value="3' 0\"">
+        </div>
+      `;
+    } else {
+      container.innerHTML = `
+        <div class="input-field">
+          <label class="fluent-label">Number of Sides (N):</label>
+          <input type="number" id="testPolySides" class="fluent-input" value="6" min="3" max="64">
+        </div>
+        <div class="input-field">
+          <label class="fluent-label">Test Side Length (S):</label>
+          <input type="text" id="testPolySideLen" class="fluent-input" value="3' 0\"">
+        </div>
+      `;
+    }
+
+    container.querySelectorAll('input').forEach(inp => {
+      inp.addEventListener('input', () => this.solvePolygon());
+    });
+  },
+
+  solvePolygon() {
+    const pSides = document.getElementById('paramPolySides')?.value.trim() || 'NumSides';
+    const pRadius = document.getElementById('paramPolyRadius')?.value.trim() || 'CircumRadius';
+    const pSideLen = document.getElementById('paramPolySideLen')?.value.trim() || 'SideLength';
+    const pApothem = document.getElementById('paramPolyApothem')?.value.trim() || 'Apothem';
+
+    let n = parseInt(document.getElementById('testPolySides')?.value) || 6;
+    if (n < 3) n = 3;
+
+    const parseDim = (val, def) => {
+      if (!val) return def;
+      if (typeof ImperialParser !== 'undefined') {
+        const parsed = ImperialParser.parse(val);
+        if (parsed && !isNaN(parsed.totalInches) && parsed.totalInches > 0) return parsed.totalInches;
+      }
+      const num = parseFloat(val);
+      return !isNaN(num) && num > 0 ? num : def;
+    };
+
+    let r = 36, s = 36, a = 31.18;
+    const halfAngleRad = Math.PI / n;
+
+    if (this.poly.mode === 'sides_radius') {
+      r = parseDim(document.getElementById('testPolyRadius')?.value, 36);
+      s = 2 * r * Math.sin(halfAngleRad);
+      a = r * Math.cos(halfAngleRad);
+    } else {
+      s = parseDim(document.getElementById('testPolySideLen')?.value, 36);
+      r = s / (2 * Math.sin(halfAngleRad));
+      a = s / (2 * Math.tan(halfAngleRad));
+    }
+
+    this.poly.sides = n;
+    this.poly.radius = r;
+    this.poly.sideLen = s;
+    this.poly.apothem = a;
+
+    const fmt = (inches) => {
+      if (typeof MathEngine !== 'undefined' && MathEngine.formatFeetInchesExact) return MathEngine.formatFeetInchesExact(inches);
+      return inches.toFixed(2) + '"';
+    };
+
+    const resultsEl = document.getElementById('polyResultsSummary');
+    if (resultsEl) {
+      resultsEl.innerHTML = `
+        <div class="result-chip"><span class="result-chip-label">Side Length:</span> <span class="result-chip-val">${fmt(s)}</span></div>
+        <div class="result-chip"><span class="result-chip-label">Radius:</span> <span class="result-chip-val">${fmt(r)}</span></div>
+        <div class="result-chip"><span class="result-chip-label">Apothem:</span> <span class="result-chip-val">${fmt(a)}</span></div>
+      `;
+    }
+
+    this.drawPolygonSvg(n, r);
+
+    const listEl = document.getElementById('polyFormulasList');
+    if (listEl) {
+      let formulas = [];
+      if (this.poly.mode === 'sides_radius') {
+        formulas = [
+          {
+            param: pSideLen,
+            type: 'Length',
+            formula: `2 * ${pRadius} * sin(180° / ${pSides})`,
+            note: 'Calculates the polygon side edge length from circumscribed radius.'
+          },
+          {
+            param: pApothem,
+            type: 'Length',
+            formula: `${pRadius} * cos(180° / ${pSides})`,
+            note: 'Calculates apothem (inradius from center perpendicular to edge).'
+          }
+        ];
+      } else {
+        formulas = [
+          {
+            param: pRadius,
+            type: 'Length',
+            formula: `${pSideLen} / (2 * sin(180° / ${pSides}))`,
+            note: 'Calculates outer circumscribed radius from side length.'
+          },
+          {
+            param: pApothem,
+            type: 'Length',
+            formula: `${pSideLen} / (2 * tan(180° / ${pSides}))`,
+            note: 'Calculates apothem / perpendicular inradius.'
+          }
+        ];
+      }
+
+      listEl.innerHTML = formulas.map(f => `
+        <div class="formula-card-item">
+          <div class="formula-card-header">
+            <span class="formula-param-name">${f.param} <span class="param-type-badge">${f.type}</span></span>
+            <button type="button" class="btn-copy-formula" data-formula="${this.escapeHtml(f.formula)}">📋 Copy Formula</button>
+          </div>
+          <div class="formula-code-box"><code class="formula-code-text">${this.escapeHtml(f.formula)}</code></div>
+          <p class="formula-note">${f.note}</p>
+        </div>
+      `).join('');
+
+      listEl.querySelectorAll('.btn-copy-formula').forEach(btn => {
+        btn.addEventListener('click', () => this.copyFormula(btn.dataset.formula));
+      });
+    }
+  },
+
+  drawPolygonSvg(n, r) {
+    const wrapper = document.getElementById('polySvgWrapper');
+    if (!wrapper) return;
+
+    const vw = 400, vh = 200;
+    const cx = vw / 2, cy = vh / 2;
+    const rPx = 75;
+
+    let points = [];
+    for (let i = 0; i < n; i++) {
+      const angle = (i * 2 * Math.PI) / n - Math.PI / 2;
+      const x = cx + rPx * Math.cos(angle);
+      const y = cy + rPx * Math.sin(angle);
+      points.push(`${x},${y}`);
+    }
+
+    wrapper.innerHTML = `
+      <svg viewBox="0 0 ${vw} ${vh}" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="${cx}" cy="${cy}" r="${rPx}" fill="none" stroke="var(--border-subtle)" stroke-dasharray="3,3"/>
+        <polygon points="${points.join(' ')}" fill="rgba(0, 120, 212, 0.08)" stroke="#0078d4" stroke-width="2.5"/>
+        <circle cx="${cx}" cy="${cy}" r="3.5" fill="#0078d4"/>
+        <line x1="${cx}" y1="${cy}" x2="${cx + rPx}" y2="${cy}" stroke="#10b981" stroke-width="2"/>
+        <text x="${cx + rPx / 2}" y="${cy - 6}" fill="#10b981" font-size="10.5" font-weight="700">R</text>
+        <text x="${cx}" y="${vh - 10}" fill="var(--text-secondary)" font-size="11" text-anchor="middle">${n}-Sided Regular Polygon</text>
+      </svg>
+    `;
+  },
+
+  // --------------------------------------------------------------------------
+  // STAIRS & RISER GEOMETRY
+  // --------------------------------------------------------------------------
+  renderStairsInputs() {
+    const container = document.getElementById('stairsTestInputs');
+    if (!container) return;
+
+    container.innerHTML = `
+      <div class="input-field">
+        <label class="fluent-label">Test Total Rise (H):</label>
+        <input type="text" id="testStairTotalRise" class="fluent-input" value="9' 0\"">
+      </div>
+      <div class="input-field">
+        <label class="fluent-label">Test Max Riser (Rmax):</label>
+        <input type="text" id="testStairMaxRiser" class="fluent-input" value="7.75\"">
+      </div>
+    `;
+
+    container.querySelectorAll('input').forEach(inp => {
+      inp.addEventListener('input', () => this.solveStairs());
+    });
+  },
+
+  solveStairs() {
+    const pTotalRise = document.getElementById('paramStairTotalRise')?.value.trim() || 'TotalRise';
+    const pMaxRiser = document.getElementById('paramStairMaxRiser')?.value.trim() || 'MaxRiserHeight';
+    const pRiserCount = document.getElementById('paramStairRiserCount')?.value.trim() || 'RiserCount';
+    const pActualRiser = document.getElementById('paramStairActualRiser')?.value.trim() || 'ActualRiserHeight';
+    const pTreadRun = document.getElementById('paramStairTreadRun')?.value.trim() || 'ActualTreadDepth';
+
+    const parseDim = (val, def) => {
+      if (!val) return def;
+      if (typeof ImperialParser !== 'undefined') {
+        const parsed = ImperialParser.parse(val);
+        if (parsed && !isNaN(parsed.totalInches) && parsed.totalInches > 0) return parsed.totalInches;
+      }
+      const num = parseFloat(val);
+      return !isNaN(num) && num > 0 ? num : def;
+    };
+
+    const H = parseDim(document.getElementById('testStairTotalRise')?.value, 108);
+    const Rmax = parseDim(document.getElementById('testStairMaxRiser')?.value, 7.75);
+
+    const riserCount = Math.ceil(H / Rmax);
+    const actualRiser = H / riserCount;
+    const treadRun = Math.max(10, 25 - 2 * actualRiser);
+
+    const fmt = (inches) => {
+      if (typeof MathEngine !== 'undefined' && MathEngine.formatFeetInchesExact) return MathEngine.formatFeetInchesExact(inches);
+      return inches.toFixed(2) + '"';
+    };
+
+    const resultsEl = document.getElementById('stairsResultsSummary');
+    if (resultsEl) {
+      resultsEl.innerHTML = `
+        <div class="result-chip"><span class="result-chip-label">Risers Count:</span> <span class="result-chip-val">${riserCount} risers</span></div>
+        <div class="result-chip"><span class="result-chip-label">Actual Riser:</span> <span class="result-chip-val">${fmt(actualRiser)}</span></div>
+        <div class="result-chip"><span class="result-chip-label">Tread Run (2R+T=25"):</span> <span class="result-chip-val">${fmt(treadRun)}</span></div>
+        <div class="result-chip"><span class="result-chip-label">IRC Compliance:</span> <span class="result-chip-val">${actualRiser <= 7.75 ? '✓ Compliant' : '⚠ Non-compliant'}</span></div>
+      `;
+    }
+
+    this.drawStairsSvg(riserCount, actualRiser, treadRun);
+
+    const listEl = document.getElementById('stairsFormulasList');
+    if (listEl) {
+      const formulas = [
+        {
+          param: pRiserCount,
+          type: 'Integer',
+          formula: `roundup(${pTotalRise} / ${pMaxRiser})`,
+          note: 'Calculates the required integer number of risers.'
+        },
+        {
+          param: pActualRiser,
+          type: 'Length',
+          formula: `${pTotalRise} / ${pRiserCount}`,
+          note: 'Calculates equal riser height for all steps.'
+        },
+        {
+          param: pTreadRun,
+          type: 'Length',
+          formula: `25" - (2 * ${pActualRiser})`,
+          note: 'Calculates code-compliant tread run from Blondel formula (2R + T = 25").'
+        },
+        {
+          param: 'IsCodeCompliant',
+          type: 'Yes/No',
+          formula: `not(${pActualRiser} > ${pMaxRiser})`,
+          note: 'Safety Yes/No check ensuring riser does not exceed IRC maximum.'
+        }
+      ];
+
+      listEl.innerHTML = formulas.map(f => `
+        <div class="formula-card-item">
+          <div class="formula-card-header">
+            <span class="formula-param-name">${f.param} <span class="param-type-badge">${f.type}</span></span>
+            <button type="button" class="btn-copy-formula" data-formula="${this.escapeHtml(f.formula)}">📋 Copy Formula</button>
+          </div>
+          <div class="formula-code-box"><code class="formula-code-text">${this.escapeHtml(f.formula)}</code></div>
+          <p class="formula-note">${f.note}</p>
+        </div>
+      `).join('');
+
+      listEl.querySelectorAll('.btn-copy-formula').forEach(btn => {
+        btn.addEventListener('click', () => this.copyFormula(btn.dataset.formula));
+      });
+    }
+  },
+
+  drawStairsSvg(riserCount, riser, tread) {
+    const wrapper = document.getElementById('stairsSvgWrapper');
+    if (!wrapper) return;
+
+    const vw = 400, vh = 200;
+    const margin = 30;
+
+    const stepsToShow = Math.min(6, riserCount);
+    const stepW = (vw - 2 * margin) / stepsToShow;
+    const stepH = (vh - 2 * margin) / stepsToShow;
+
+    let pathD = `M ${margin} ${vh - margin}`;
+    for (let i = 0; i < stepsToShow; i++) {
+      const y = (vh - margin) - (i + 1) * stepH;
+      const x = margin + (i + 1) * stepW;
+      const prevX = margin + i * stepW;
+      pathD += ` L ${prevX} ${y} L ${x} ${y}`;
+    }
+    pathD += ` L ${margin + stepsToShow * stepW} ${vh - margin} Z`;
+
+    wrapper.innerHTML = `
+      <svg viewBox="0 0 ${vw} ${vh}" xmlns="http://www.w3.org/2000/svg">
+        <path d="${pathD}" fill="rgba(0, 120, 212, 0.08)" stroke="#0078d4" stroke-width="2.5" stroke-linejoin="round"/>
+        <text x="${margin + stepW / 2}" y="${vh - margin + 14}" fill="var(--text-secondary)" font-size="10.5">Tread (T)</text>
+        <text x="${margin - 6}" y="${vh - margin - stepH / 2}" fill="var(--text-secondary)" font-size="10.5" text-anchor="end">Riser (R)</text>
+      </svg>
+    `;
+  },
+
+  // --------------------------------------------------------------------------
+  // PARAMETRIC ARRAYS & RULES (Klaus Munkholm & Paul Aubin)
+  // --------------------------------------------------------------------------
+  solveArrays() {
+    const pLength = document.getElementById('paramArrayLength')?.value.trim() || 'Length';
+    const pSpacing = document.getElementById('paramArraySpacing')?.value.trim() || 'TargetSpacing';
+    const pMargin = document.getElementById('paramArrayMargin')?.value.trim() || 'EndOffset';
+
+    const parseDim = (val, def) => {
+      if (!val) return def;
+      if (typeof ImperialParser !== 'undefined') {
+        const parsed = ImperialParser.parse(val);
+        if (parsed && !isNaN(parsed.totalInches) && parsed.totalInches > 0) return parsed.totalInches;
+      }
+      const num = parseFloat(val);
+      return !isNaN(num) && num > 0 ? num : def;
+    };
+
+    const L = parseDim(document.getElementById('testArrayLength')?.value, 144);
+    const S = parseDim(document.getElementById('testArraySpacing')?.value, 16);
+    const M = parseDim(document.getElementById('testArrayMargin')?.value, 2);
+
+    const netSpan = Math.max(0, L - 2 * M);
+    let calcCount = Math.round(netSpan / S) + 1;
+    let safeCount = Math.max(2, calcCount);
+    let actualSpacing = safeCount > 1 ? netSpan / (safeCount - 1) : netSpan;
+
+    const fmt = (inches) => {
+      if (typeof MathEngine !== 'undefined' && MathEngine.formatFeetInchesExact) return MathEngine.formatFeetInchesExact(inches);
+      return inches.toFixed(2) + '"';
+    };
+
+    const resultsEl = document.getElementById('arrayResultsSummary');
+    if (resultsEl) {
+      resultsEl.innerHTML = `
+        <div class="result-chip"><span class="result-chip-label">Safe Array Count:</span> <span class="result-chip-val">${safeCount}</span></div>
+        <div class="result-chip"><span class="result-chip-label">Actual Even Spacing:</span> <span class="result-chip-val">${fmt(actualSpacing)}</span></div>
+        <div class="result-chip"><span class="result-chip-label">End Margins:</span> <span class="result-chip-val">2 × ${fmt(M)}</span></div>
+      `;
+    }
+
+    const listEl = document.getElementById('arrayFormulasList');
+    if (listEl) {
+      const formulas = [
+        {
+          param: 'Break_Proof_Array_Count',
+          type: 'Integer (Safe)',
+          formula: `if(round((${pLength} - 2 * ${pMargin}) / ${pSpacing}) + 1 < 2, 2, round((${pLength} - 2 * ${pMargin}) / ${pSpacing}) + 1)`,
+          note: 'Prevents the fatal Revit array crash by forcing a minimum count of 2 whenever Length flexes small.'
+        },
+        {
+          param: 'Actual_Even_Spacing',
+          type: 'Length',
+          formula: `(${pLength} - 2 * ${pMargin}) / (Array_Count - 1)`,
+          note: 'Distributes elements evenly between the end post margins.'
+        },
+        {
+          param: 'Clamped_User_Dimension',
+          type: 'Length (Clamp Rule)',
+          formula: `if(Depth < 6", 6", if(Depth > 36", 36", Depth))`,
+          note: 'Limits user dimension strictly between 6" and 36" to prevent invalid geometry.'
+        },
+        {
+          param: 'Show_Extra_Mullion',
+          type: 'Yes/No',
+          formula: `and(ShowMullions, Array_Count > 2)`,
+          note: 'Toggles intermediate elements only when array has 3 or more members.'
+        }
+      ];
+
+      listEl.innerHTML = formulas.map(f => `
+        <div class="formula-card-item">
+          <div class="formula-card-header">
+            <span class="formula-param-name">${f.param} <span class="param-type-badge">${f.type}</span></span>
+            <button type="button" class="btn-copy-formula" data-formula="${this.escapeHtml(f.formula)}">📋 Copy Formula</button>
+          </div>
+          <div class="formula-code-box"><code class="formula-code-text">${this.escapeHtml(f.formula)}</code></div>
+          <p class="formula-note">${f.note}</p>
+        </div>
+      `).join('');
+
+      listEl.querySelectorAll('.btn-copy-formula').forEach(btn => {
+        btn.addEventListener('click', () => this.copyFormula(btn.dataset.formula));
+      });
+    }
+  },
+
+  // --------------------------------------------------------------------------
+  // FORMULA TABLES & CHEAT SHEET
+  // --------------------------------------------------------------------------
+  renderCheatSheet() {
+    this.filterCheatSheet();
+  },
+
+  filterCheatSheet() {
+    const container = document.getElementById('revitCardsContainer');
+    if (!container) return;
+
+    const query = document.getElementById('revitFormulaSearch')?.value.toLowerCase().trim() || '';
+    const cat = this.activeCatFilter;
+
+    const filtered = this.formulas.filter(item => {
+      const matchCat = (cat === 'all' || item.category === cat);
+      const matchQuery = !query ||
+        item.title.toLowerCase().includes(query) ||
+        item.syntax.toLowerCase().includes(query) ||
+        item.desc.toLowerCase().includes(query) ||
+        item.rule.toLowerCase().includes(query);
+      return matchCat && matchQuery;
+    });
+
+    if (filtered.length === 0) {
+      container.innerHTML = `
+        <div style="grid-column: 1 / -1; text-align: center; padding: 40px 10px; color: var(--text-secondary);">
+          <p style="font-size: 15px; margin-bottom: 6px;">No Revit formulas matching "${this.escapeHtml(query)}"</p>
+          <p style="font-size: 12px;">Try searching for <strong>if</strong>, <strong>arc</strong>, <strong>round</strong>, <strong>units</strong>, <strong>array</strong>, or <strong>clamp</strong>.</p>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = filtered.map(item => `
+      <div class="cheat-card">
+        <div class="cheat-card-header">
+          <h4 class="cheat-card-title">${item.title}</h4>
+          <span class="cheat-cat-pill">${item.category}</span>
+        </div>
+        <p class="cheat-desc">${item.desc}</p>
+        <div class="formula-code-box">
+          <code class="formula-code-text">${this.escapeHtml(item.syntax)}</code>
+          <button type="button" class="btn-copy-formula" data-formula="${this.escapeHtml(item.syntax)}" title="Copy Revit Syntax">
+            📋 Copy
+          </button>
+        </div>
+        <div class="cheat-example">
+          <strong>Example:</strong> ${this.escapeHtml(item.example)}
+        </div>
+        <p class="cheat-rule">💡 <strong>Revit Rule:</strong> ${item.rule}</p>
+      </div>
+    `).join('');
+
+    container.querySelectorAll('.btn-copy-formula').forEach(btn => {
+      btn.addEventListener('click', () => this.copyFormula(btn.dataset.formula));
+    });
+  },
+
+  copyFormula(text) {
+    if (!text) return;
+    if (typeof copyTextToClipboard === 'function') {
+      copyTextToClipboard(text);
+    } else {
+      navigator.clipboard?.writeText(text).then(() => {
+        if (typeof showToast === 'function') showToast(`Copied formula: ${text}`);
+      });
+    }
+  },
+
+  escapeHtml(str) {
+    if (!str) return '';
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  },
+
+  render() {
+    this.renderGeomSub();
+  }
+};
+

@@ -16,7 +16,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
 
   <!-- Windows 11 Fluent Stylesheet -->
-  <link rel="stylesheet" href="style.css?v=39">
+  <link rel="stylesheet" href="style.css?v=47">
 </head>
 <body data-theme="light">
 
@@ -38,7 +38,7 @@
         </div>
 
         <div class="drawer-scrollable">
-          <!-- Section 1: Calculator -->
+          <!-- Section 1: Standard Calculator -->
           <div class="drawer-group">
             <div class="drawer-group-title">Calculator</div>
 
@@ -52,12 +52,26 @@
               <span class="item-label">Standard</span>
             </button>
 
-            <!-- ARCHITECT SPECIAL: FEET & INCHES -->
-            <button class="drawer-item architect-highlight" data-mode="feet-inches">
+            <button class="drawer-item" data-mode="date-calc">
+              <span class="item-indicator"></span>
+              <span class="item-icon">
+                <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
+                  <path d="M3.5 0a.5.5 0 0 1 .5.5V1h8V.5a.5.5 0 0 1 1 0V1h1a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2h1V.5a.5.5 0 0 1 .5-.5zM1 4v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V4H1z"/>
+                </svg>
+              </span>
+              <span class="item-label">Date calculation</span>
+            </button>
+          </div>
+
+          <!-- Section 2: Construction -->
+          <div class="drawer-group">
+            <div class="drawer-group-title">Construction</div>
+
+            <!-- FEET & INCHES -->
+            <button class="drawer-item" data-mode="feet-inches">
               <span class="item-indicator"></span>
               <span class="item-icon">📐</span>
-              <span class="item-label">Feet &amp; Inches (Architect)</span>
-              <span class="item-badge">Pro</span>
+              <span class="item-label">Feet &amp; Inches</span>
             </button>
 
             <!-- INCH FRACTION AND DECIMAL EQUIVALENTS -->
@@ -71,17 +85,7 @@
               <span class="item-label">Inch Fraction and Decimal Equivalents</span>
             </button>
 
-            <button class="drawer-item" data-mode="date-calc">
-              <span class="item-indicator"></span>
-              <span class="item-icon">
-                <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
-                  <path d="M3.5 0a.5.5 0 0 1 .5.5V1h8V.5a.5.5 0 0 1 1 0V1h1a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2h1V.5a.5.5 0 0 1 .5-.5zM1 4v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V4H1z"/>
-                </svg>
-              </span>
-              <span class="item-label">Date calculation</span>
-            </button>
-
-            <!-- ARCHITECT SPECIALIZED MODES -->
+            <!-- ARCHITECT / CONSTRUCTION SPECIALIZED MODES -->
             <button class="drawer-item" data-mode="area-takeoff">
               <span class="item-indicator"></span>
               <span class="item-icon">🏠</span>
@@ -114,7 +118,7 @@
             </button>
           </div>
 
-          <!-- Section 2: Combined All-In-One Converter -->
+          <!-- Section 3: Combined All-In-One Converter & BIM -->
           <div class="drawer-group">
             <div class="drawer-group-title">Converter</div>
 
@@ -1298,83 +1302,40 @@
 
               <!-- ARC & SEGMENT SOLVER (The #arc reference) -->
               <div id="geomSec-arc" class="geom-sub-section active">
-                <div class="fluent-card revit-solver-card">
-                  <div class="revit-solver-grid">
-
-                    <!-- Left Column: Visual Vector Diagram & Parameter Mapper -->
-                    <div class="revit-diagram-col">
-                      <div class="revit-diagram-card">
-                        <div class="diagram-title-row">
-                          <span class="diagram-title">Interactive Arc Diagram</span>
-                          <span class="diagram-badge" id="arcDiagramBadge">Chord &amp; Rise</span>
-                        </div>
-                        <div class="svg-diagram-wrapper" id="arcSvgWrapper">
-                          <!-- Dynamic SVG inserted here -->
-                        </div>
-                        <div class="diagram-legend">
-                          <span class="legend-item"><span class="legend-dot dot-chord"></span> <strong>c (Chord):</strong> Span Width</span>
-                          <span class="legend-item"><span class="legend-dot dot-rise"></span> <strong>h (Rise):</strong> Sagitta / Crown</span>
-                          <span class="legend-item"><span class="legend-dot dot-radius"></span> <strong>r (Radius):</strong> Center to Arc</span>
-                          <span class="legend-item"><span class="legend-dot dot-arc"></span> <strong>s (Arc Length):</strong> Outer Curve</span>
-                        </div>
+                <div class="fluent-card revit-solver-card revit-arc-solver-card">
+                  
+                  <div class="revit-arc-two-col-layout">
+                    
+                    <!-- LEFT COLUMN: Clean Interactive Arc Diagram -->
+                    <div class="revit-arc-diagram-col">
+                      <div class="arc-diagram-header">
+                        <h4 class="arc-diagram-title">Interactive Arc Diagram</h4>
+                        <span class="arc-diagram-hint">Click any two tags in the drawing to select them as known parameters</span>
                       </div>
 
-                      <!-- Parameter Name Customizer -->
-                      <div class="revit-param-mapper-card">
-                        <h4 class="mapper-title">Map Your Revit Parameter Names:</h4>
-                        <p class="mapper-desc">Change these to match your family parameters. Formulas below update instantly!</p>
-                        <div class="mapper-grid">
-                          <div class="mapper-item">
-                            <label for="paramArcChord">Chord (c):</label>
-                            <input type="text" id="paramArcChord" class="fluent-input mapper-input" value="Width" spellcheck="false">
-                          </div>
-                          <div class="mapper-item">
-                            <label for="paramArcRise">Rise / Sagitta (h):</label>
-                            <input type="text" id="paramArcRise" class="fluent-input mapper-input" value="Rise" spellcheck="false">
-                          </div>
-                          <div class="mapper-item">
-                            <label for="paramArcRadius">Radius (r):</label>
-                            <input type="text" id="paramArcRadius" class="fluent-input mapper-input" value="Radius" spellcheck="false">
-                          </div>
-                          <div class="mapper-item">
-                            <label for="paramArcAngle">Central Angle (θ):</label>
-                            <input type="text" id="paramArcAngle" class="fluent-input mapper-input" value="ArcAngle" spellcheck="false">
-                          </div>
-                          <div class="mapper-item">
-                            <label for="paramArcLength">Arc Length (s):</label>
-                            <input type="text" id="paramArcLength" class="fluent-input mapper-input" value="ArcLength" spellcheck="false">
-                          </div>
-                        </div>
+                      <div class="arc-diagram-svg-container" id="arcWheelContainer">
+                        <!-- Clean Arc SVG with interactive lock tags inserted dynamically -->
+                      </div>
+
+                      <div class="arc-diagram-legend-bar" id="arcDiagramLegendBar">
+                        <!-- Rendered dynamically by updateLegendChips() -->
                       </div>
                     </div>
 
-                    <!-- Right Column: Known Inputs, Live Calculator & Generated Formulas -->
-                    <div class="revit-controls-col">
-                      <div class="revit-inputs-box">
-                        <div class="control-row">
-                          <label for="arcSolveMode" class="fluent-label">Known Variables to Solve From:</label>
-                          <select id="arcSolveMode" class="fluent-select">
-                            <option value="chord_rise" selected>Chord (Width) &amp; Sagitta (Rise) Known — Common Arch</option>
-                            <option value="chord_radius">Chord (Width) &amp; Radius Known</option>
-                            <option value="radius_rise">Radius &amp; Sagitta (Rise) Known</option>
-                            <option value="radius_angle">Radius &amp; Central Angle Known</option>
-                          </select>
+                    <!-- RIGHT COLUMN: Mapping Parameters & Generated Revit Formulas -->
+                    <div class="revit-arc-table-col">
+                      <div class="arc-parameters-card">
+                        
+                        <div class="arc-params-header">
+                          <h4 class="arc-params-title">Revit Parameter Mapping &amp; Formulas</h4>
+                          <span class="arc-params-hint">Select any 2 known parameters below. Formulas generate automatically for Revit family types.</span>
                         </div>
 
-                        <!-- Numeric inputs for live testing -->
-                        <div class="revit-test-inputs-grid" id="arcTestInputs">
-                          <!-- Populated dynamically -->
+                        <!-- 5 Parameter Rows (RAD, ANGLE_1, C, S, L) populated dynamically -->
+                        <div class="arc-param-rows-list" id="arcParamRowsContainer">
+                          <!-- Injected by RevitFormula.renderArcTable() -->
                         </div>
 
-                        <!-- Computed Live Test Results -->
-                        <div class="revit-results-summary" id="arcResultsSummary">
-                          <!-- Dynamic values -->
-                        </div>
-                      </div>
-
-                      <!-- Ready-to-Copy Revit Formulas -->
-                      <div class="revit-formulas-stack" id="arcFormulasList">
-                        <!-- Populated dynamically -->
                       </div>
                     </div>
 
@@ -1731,6 +1692,6 @@
   <div id="toastNotification" class="win-toast" role="status" aria-live="polite"></div>
 
   <!-- Application Script -->
-  <script src="app.js?v=39"></script>
+  <script src="app.js?v=47"></script>
 </body>
 </html>
