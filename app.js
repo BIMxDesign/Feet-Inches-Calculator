@@ -4099,6 +4099,12 @@ function switchMode(modeKey) {
     headerCalcSwitcher.style.display = isCalcMode ? 'inline-flex' : 'none';
   }
 
+  // Hide the History Toggle Button specifically on Gutter & Downspout Calculator
+  const histToggleBtn = document.getElementById('historyToggleBtn');
+  if (histToggleBtn) {
+    histToggleBtn.style.display = (modeKey === 'gutter-calculator') ? 'none' : '';
+  }
+
   if (modeKey === 'feet-inches') {
     CalculatorModeSwitcher.currentSubMode = 'architectural';
     CalculatorModeSwitcher.updateUI();
@@ -7677,7 +7683,7 @@ const GutterCalculator = {
     this.drawRoofDiagram();
   },
 
-  // Interactive SVG Roof Footprint Diagram
+  // Interactive SVG Roof Footprint Diagram (Rotated 90°: Width horizontal, Length vertical)
   drawRoofDiagram() {
     const svg = document.getElementById('gutterRoofSvg');
     if (!svg) return;
@@ -7686,24 +7692,24 @@ const GutterCalculator = {
     const { roofWidth, roofLength, roofShape, gutterPlacement, viewOptions } = this.state;
     const { showFlow, showDims, showZones } = viewOptions;
 
-    const vw = 700;
-    const vh = 480;
+    const vw = 540;
+    const vh = 680;
 
     // Drawing area bounds with margin for dimensions
-    const padX = 85;
-    const padY = 65;
+    const padX = 65;
+    const padY = 55;
     const drawW = vw - 2 * padX;
     const drawH = vh - 2 * padY;
 
-    // Aspect ratio scaling
-    const aspect = roofLength / roofWidth;
+    // Aspect ratio scaling (Width horizontal, Length vertical)
+    const aspect = roofWidth / roofLength;
     let rw, rh;
     if (aspect > drawW / drawH) {
       rw = drawW;
-      rh = Math.max(140, drawW / aspect);
+      rh = Math.max(160, Math.min(drawH, drawW / aspect));
     } else {
       rh = drawH;
-      rw = Math.max(180, drawH * aspect);
+      rw = Math.max(140, Math.min(drawW, drawH * aspect));
     }
 
     // Centered roof box
@@ -7715,76 +7721,76 @@ const GutterCalculator = {
     const yc = (y0 + y1) / 2;
 
     // Generate Downspout Locations
-    // Distribute downspouts along active gutter edges
+    // Distribute downspouts along active vertical gutter eaves (Left & Right)
     const dsMarkers = [];
     const minDs = r.minDsCount || 4;
 
     if (gutterPlacement === 'dual-eaves') {
       const perEave = Math.ceil(minDs / 2);
-      // Top Eave (North)
+      // West / Left Eave
       for (let i = 0; i < perEave; i++) {
         const t = (i + 0.5) / perEave;
         dsMarkers.push({
           id: `DS-${i + 1}`,
-          name: `DS ${i + 1} (North Eave)`,
-          x: x0 + t * rw,
-          y: y0,
-          edge: 'top',
+          name: `DS ${i + 1} (West / Left Eave)`,
+          x: x0,
+          y: y0 + t * rh,
+          edge: 'left',
           tributary: {
-            xStart: x0 + (i / perEave) * rw,
-            xEnd: x0 + ((i + 1) / perEave) * rw,
-            yStart: y0,
-            yEnd: yc
+            xStart: x0,
+            xEnd: xc,
+            yStart: y0 + (i / perEave) * rh,
+            yEnd: y0 + ((i + 1) / perEave) * rh
           }
         });
       }
-      // Bottom Eave (South)
+      // East / Right Eave
       for (let i = 0; i < perEave; i++) {
         const t = (i + 0.5) / perEave;
         const dsNum = perEave + i + 1;
         dsMarkers.push({
           id: `DS-${dsNum}`,
-          name: `DS ${dsNum} (South Eave)`,
-          x: x0 + t * rw,
-          y: y1,
-          edge: 'bottom',
+          name: `DS ${dsNum} (East / Right Eave)`,
+          x: x1,
+          y: y0 + t * rh,
+          edge: 'right',
           tributary: {
-            xStart: x0 + (i / perEave) * rw,
-            xEnd: x0 + ((i + 1) / perEave) * rw,
-            yStart: yc,
-            yEnd: y1
+            xStart: xc,
+            xEnd: x1,
+            yStart: y0 + (i / perEave) * rh,
+            yEnd: y0 + ((i + 1) / perEave) * rh
           }
         });
       }
     } else if (gutterPlacement === 'single-eave') {
-      // Bottom Eave Only
+      // East / Right Eave Only
       for (let i = 0; i < minDs; i++) {
         const t = (i + 0.5) / minDs;
         dsMarkers.push({
           id: `DS-${i + 1}`,
-          name: `DS ${i + 1} (Eave)`,
-          x: x0 + t * rw,
-          y: y1,
-          edge: 'bottom',
+          name: `DS ${i + 1} (East Eave)`,
+          x: x1,
+          y: y0 + t * rh,
+          edge: 'right',
           tributary: {
-            xStart: x0 + (i / minDs) * rw,
-            xEnd: x0 + ((i + 1) / minDs) * rw,
-            yStart: y0,
-            yEnd: y1
+            xStart: x0,
+            xEnd: x1,
+            yStart: y0 + (i / minDs) * rh,
+            yEnd: y0 + ((i + 1) / minDs) * rh
           }
         });
       }
     } else {
       // Perimeter (4 sides) or Custom
       const corners = [
-        { x: x0 + 10, y: y0, edge: 'top' },
-        { x: x1 - 10, y: y0, edge: 'top' },
+        { x: x0, y: y0 + 10, edge: 'left' },
+        { x: x0, y: y1 - 10, edge: 'left' },
         { x: x1, y: y0 + 10, edge: 'right' },
         { x: x1, y: y1 - 10, edge: 'right' },
-        { x: x1 - 10, y: y1, edge: 'bottom' },
+        { x: x0 + 10, y: y0, edge: 'top' },
+        { x: x1 - 10, y: y0, edge: 'top' },
         { x: x0 + 10, y: y1, edge: 'bottom' },
-        { x: x0, y: y1 - 10, edge: 'left' },
-        { x: x0, y: y0 + 10, edge: 'left' }
+        { x: x1 - 10, y: y1, edge: 'bottom' }
       ];
       for (let i = 0; i < minDs; i++) {
         const c = corners[i % corners.length];
@@ -7846,37 +7852,37 @@ const GutterCalculator = {
         <rect x="${x0}" y="${y0}" width="${rw}" height="${rh}" fill="rgba(59, 130, 246, 0.06)" stroke="var(--border-strong)" stroke-width="1.8" filter="url(#dsShadow)"/>
     `;
 
-    // Roof Internal Lines based on Shape
+    // Roof Internal Lines based on Shape (Rotated 90°)
     if (roofShape === 'gable') {
-      // Horizontal Center Ridge
+      // Vertical Center Ridge
       svgContent += `
-        <!-- Gable Ridge -->
-        <line x1="${x0}" y1="${yc}" x2="${x1}" y2="${yc}" stroke="#f59e0b" stroke-width="2.5" stroke-dasharray="6,4"/>
-        <g transform="translate(${xc - 45}, ${yc - 10})">
-          <rect width="90" height="20" rx="4" fill="var(--bg-card)" stroke="#f59e0b" stroke-width="1.2"/>
-          <text x="45" y="14" fill="#f59e0b" font-size="10.5" font-weight="700" text-anchor="middle" font-family="-apple-system, Segoe UI, Roboto, sans-serif">ROOF RIDGE</text>
+        <!-- Gable Vertical Ridge -->
+        <line x1="${xc}" y1="${y0}" x2="${xc}" y2="${y1}" stroke="#f59e0b" stroke-width="2.5" stroke-dasharray="6,4"/>
+        <g transform="translate(${xc - 42}, ${yc - 10})">
+          <rect width="84" height="20" rx="4" fill="var(--bg-card)" stroke="#f59e0b" stroke-width="1.2"/>
+          <text x="42" y="14" fill="#f59e0b" font-size="10" font-weight="700" text-anchor="middle" font-family="-apple-system, Segoe UI, Roboto, sans-serif">ROOF RIDGE</text>
         </g>
       `;
     } else if (roofShape === 'hip') {
-      // Hip Ridge & 4 Hip Rafters
-      const hipOffset = Math.min(rh / 2, rw / 4);
+      // Hip Vertical Ridge & 4 Hip Rafters
+      const hipOffset = Math.min(rw / 2, rh / 4);
       svgContent += `
-        <!-- Hip Ridge -->
-        <line x1="${x0 + hipOffset}" y1="${yc}" x2="${x1 - hipOffset}" y2="${yc}" stroke="#f59e0b" stroke-width="2.5"/>
+        <!-- Hip Vertical Ridge -->
+        <line x1="${xc}" y1="${y0 + hipOffset}" x2="${xc}" y2="${y1 - hipOffset}" stroke="#f59e0b" stroke-width="2.5"/>
         <!-- 4 Hip Rafters -->
-        <line x1="${x0}" y1="${y0}" x2="${x0 + hipOffset}" y2="${yc}" stroke="#f59e0b" stroke-width="1.8"/>
-        <line x1="${x0}" y1="${y1}" x2="${x0 + hipOffset}" y2="${yc}" stroke="#f59e0b" stroke-width="1.8"/>
-        <line x1="${x1}" y1="${y0}" x2="${x1 - hipOffset}" y2="${yc}" stroke="#f59e0b" stroke-width="1.8"/>
-        <line x1="${x1}" y1="${y1}" x2="${x1 - hipOffset}" y2="${yc}" stroke="#f59e0b" stroke-width="1.8"/>
+        <line x1="${x0}" y1="${y0}" x2="${xc}" y2="${y0 + hipOffset}" stroke="#f59e0b" stroke-width="1.8"/>
+        <line x1="${x1}" y1="${y0}" x2="${xc}" y2="${y0 + hipOffset}" stroke="#f59e0b" stroke-width="1.8"/>
+        <line x1="${x0}" y1="${y1}" x2="${xc}" y2="${y1 - hipOffset}" stroke="#f59e0b" stroke-width="1.8"/>
+        <line x1="${x1}" y1="${y1}" x2="${xc}" y2="${y1 - hipOffset}" stroke="#f59e0b" stroke-width="1.8"/>
       `;
     } else if (roofShape === 'shed') {
-      // Monoslope High Side & Slope Direction
+      // Monoslope High Side (Left/West) & Slope Direction toward East Eave
       svgContent += `
-        <!-- Shed High Edge -->
-        <line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y0}" stroke="#f59e0b" stroke-width="3"/>
-        <g transform="translate(${xc - 50}, ${y0 + 12})">
-          <rect width="100" height="20" rx="4" fill="var(--bg-card)" stroke="#f59e0b" stroke-width="1.2"/>
-          <text x="50" y="14" fill="#f59e0b" font-size="10" font-weight="700" text-anchor="middle">HIGH RIDGE SIDE</text>
+        <!-- Shed High Edge (Left) -->
+        <line x1="${x0}" y1="${y0}" x2="${x0}" y2="${y1}" stroke="#f59e0b" stroke-width="3"/>
+        <g transform="translate(${x0 + 12}, ${yc - 10})">
+          <rect width="96" height="20" rx="4" fill="var(--bg-card)" stroke="#f59e0b" stroke-width="1.2"/>
+          <text x="48" y="14" fill="#f59e0b" font-size="9" font-weight="700" text-anchor="middle">HIGH RIDGE SIDE</text>
         </g>
       `;
     } else {
@@ -7889,54 +7895,54 @@ const GutterCalculator = {
 
     svgContent += `</g>`;
 
-    // 3. Water Runoff Flow Arrows
+    // 3. Water Runoff Flow Arrows (Rotated 90°: Flowing horizontally towards West & East eaves)
     if (showFlow) {
       svgContent += `<g id="roofFlowArrowsGroup" opacity="0.85">`;
       if (roofShape === 'gable') {
-        const numArrows = Math.max(3, Math.min(8, Math.floor(rw / 70)));
+        const numArrows = Math.max(3, Math.min(8, Math.floor(rh / 70)));
         for (let i = 0; i < numArrows; i++) {
-          const ax = x0 + ((i + 0.5) / numArrows) * rw;
-          // Northward flow from ridge
+          const ay = y0 + ((i + 0.5) / numArrows) * rh;
+          // Westward flow (towards Left Eave)
           svgContent += `
-            <line x1="${ax}" y1="${yc - 14}" x2="${ax}" y2="${y0 + 16}" stroke="#0284c7" stroke-width="1.5" marker-end="url(#flowArrowHead)"/>
-            <!-- Southward flow from ridge -->
-            <line x1="${ax}" y1="${yc + 14}" x2="${ax}" y2="${y1 - 16}" stroke="#0284c7" stroke-width="1.5" marker-end="url(#flowArrowHead)"/>
+            <line x1="${xc - 14}" y1="${ay}" x2="${x0 + 16}" y2="${ay}" stroke="#0284c7" stroke-width="1.6" marker-end="url(#flowArrowHead)"/>
+            <!-- Eastward flow (towards Right Eave) -->
+            <line x1="${xc + 14}" y1="${ay}" x2="${x1 - 16}" y2="${ay}" stroke="#0284c7" stroke-width="1.6" marker-end="url(#flowArrowHead)"/>
           `;
         }
       } else if (roofShape === 'shed') {
-        const numArrows = Math.max(3, Math.min(8, Math.floor(rw / 70)));
+        const numArrows = Math.max(3, Math.min(8, Math.floor(rh / 70)));
         for (let i = 0; i < numArrows; i++) {
-          const ax = x0 + ((i + 0.5) / numArrows) * rw;
+          const ay = y0 + ((i + 0.5) / numArrows) * rh;
           svgContent += `
-            <line x1="${ax}" y1="${y0 + 36}" x2="${ax}" y2="${y1 - 16}" stroke="#0284c7" stroke-width="1.6" marker-end="url(#flowArrowHead)"/>
+            <line x1="${x0 + 32}" y1="${ay}" x2="${x1 - 16}" y2="${ay}" stroke="#0284c7" stroke-width="1.6" marker-end="url(#flowArrowHead)"/>
           `;
         }
       } else {
-        // Generic arrows toward eaves
+        // Generic arrows toward eaves left and right
         const numArrows = 4;
         for (let i = 0; i < numArrows; i++) {
-          const ax = x0 + ((i + 0.5) / numArrows) * rw;
+          const ay = y0 + ((i + 0.5) / numArrows) * rh;
           svgContent += `
-            <line x1="${ax}" y1="${yc - 10}" x2="${ax}" y2="${y0 + 16}" stroke="#0284c7" stroke-width="1.5" marker-end="url(#flowArrowHead)"/>
-            <line x1="${ax}" y1="${yc + 10}" x2="${ax}" y2="${y1 - 16}" stroke="#0284c7" stroke-width="1.5" marker-end="url(#flowArrowHead)"/>
+            <line x1="${xc - 14}" y1="${ay}" x2="${x0 + 16}" y2="${ay}" stroke="#0284c7" stroke-width="1.6" marker-end="url(#flowArrowHead)"/>
+            <line x1="${xc + 14}" y1="${ay}" x2="${x1 - 16}" y2="${ay}" stroke="#0284c7" stroke-width="1.6" marker-end="url(#flowArrowHead)"/>
           `;
         }
       }
       svgContent += `</g>`;
     }
 
-    // 4. Highlight Active Gutter Eaves
+    // 4. Highlight Active Gutter Eaves (Vertical along Left & Right)
     svgContent += `<g id="gutterRunsGroup">`;
     if (gutterPlacement === 'dual-eaves') {
-      // Top Eave (North)
+      // West / Left Eave
       svgContent += `
-        <line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y0}" stroke="#0284c7" stroke-width="6" stroke-linecap="round"/>
-        <!-- Bottom Eave (South) -->
-        <line x1="${x0}" y1="${y1}" x2="${x1}" y2="${y1}" stroke="#0284c7" stroke-width="6" stroke-linecap="round"/>
+        <line x1="${x0}" y1="${y0}" x2="${x0}" y2="${y1}" stroke="#0284c7" stroke-width="6" stroke-linecap="round"/>
+        <!-- East / Right Eave -->
+        <line x1="${x1}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="#0284c7" stroke-width="6" stroke-linecap="round"/>
       `;
     } else if (gutterPlacement === 'single-eave') {
       svgContent += `
-        <line x1="${x0}" y1="${y1}" x2="${x1}" y2="${y1}" stroke="#0284c7" stroke-width="6" stroke-linecap="round"/>
+        <line x1="${x1}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="#0284c7" stroke-width="6" stroke-linecap="round"/>
       `;
     } else {
       // Perimeter
@@ -7949,49 +7955,48 @@ const GutterCalculator = {
     // 5. Downspout Markers (Interactive)
     svgContent += `<g id="downspoutMarkersGroup">`;
     dsMarkers.forEach((ds) => {
-      const isTop = ds.edge === 'top';
-      const badgeY = isTop ? ds.y - 12 : ds.y + 12;
+      const isLeft = ds.edge === 'left';
       svgContent += `
         <g class="svg-ds-node" data-ds-id="${ds.id}" data-ds-name="${ds.name}" style="cursor: pointer;" transform="translate(${ds.x}, ${ds.y})">
           <!-- Connection / Funnel Anchor -->
           <circle cx="0" cy="0" r="6" fill="#10b981" stroke="#ffffff" stroke-width="1.8" filter="url(#dsShadow)"/>
           <!-- DS Tag Pill -->
-          <g transform="translate(-24, ${isTop ? -26 : 8})">
-            <rect width="48" height="18" rx="9" fill="#10b981" stroke="#ffffff" stroke-width="1" filter="url(#dsShadow)"/>
-            <text x="24" y="12.5" fill="#ffffff" font-size="9" font-weight="700" text-anchor="middle" font-family="-apple-system, Segoe UI, Roboto, sans-serif">💧 ${ds.id}</text>
+          <g transform="translate(${isLeft ? -52 : 6}, -9)">
+            <rect width="46" height="18" rx="9" fill="#10b981" stroke="#ffffff" stroke-width="1" filter="url(#dsShadow)"/>
+            <text x="23" y="12.5" fill="#ffffff" font-size="9" font-weight="700" text-anchor="middle" font-family="-apple-system, Segoe UI, Roboto, sans-serif">💧 ${ds.id}</text>
           </g>
         </g>
       `;
     });
     svgContent += `</g>`;
 
-    // 6. Dimension Lines & Annotations
+    // 6. Dimension Lines & Annotations (Top Width, Left Length)
     if (showDims) {
       svgContent += `
         <g id="diagramDimsGroup" font-family="-apple-system, Segoe UI, Roboto, sans-serif" font-size="11" font-weight="600" fill="var(--text-secondary)">
           <!-- Top Width Callout -->
-          <line x1="${x0}" y1="${y0 - 40}" x2="${x1}" y2="${y0 - 40}" stroke="var(--border-strong)" stroke-width="1.2" marker-start="url(#dimArrowHeadRev)" marker-end="url(#dimArrowHead)"/>
-          <line x1="${x0}" y1="${y0 - 48}" x2="${x0}" y2="${y0 - 5}" stroke="var(--border-subtle)" stroke-width="1" stroke-dasharray="2,2"/>
-          <line x1="${x1}" y1="${y0 - 48}" x2="${x1}" y2="${y0 - 5}" stroke="var(--border-subtle)" stroke-width="1" stroke-dasharray="2,2"/>
-          <text x="${xc}" y="${y0 - 45}" text-anchor="middle">Length: ${roofLength}'-0″ (${rw.toFixed(0)} px)</text>
+          <line x1="${x0}" y1="${y0 - 28}" x2="${x1}" y2="${y0 - 28}" stroke="var(--border-strong)" stroke-width="1.2" marker-start="url(#dimArrowHeadRev)" marker-end="url(#dimArrowHead)"/>
+          <line x1="${x0}" y1="${y0 - 36}" x2="${x0}" y2="${y0 - 5}" stroke="var(--border-subtle)" stroke-width="1" stroke-dasharray="2,2"/>
+          <line x1="${x1}" y1="${y0 - 36}" x2="${x1}" y2="${y0 - 5}" stroke="var(--border-subtle)" stroke-width="1" stroke-dasharray="2,2"/>
+          <text x="${xc}" y="${y0 - 33}" text-anchor="middle">Width: ${roofWidth}'-0″ (${rw.toFixed(0)} px)</text>
 
-          <!-- Left Height / Width Callout -->
-          <line x1="${x0 - 40}" y1="${y0}" x2="${x0 - 40}" y2="${y1}" stroke="var(--border-strong)" stroke-width="1.2" marker-start="url(#dimArrowHeadRev)" marker-end="url(#dimArrowHead)"/>
-          <line x1="${x0 - 48}" y1="${y0}" x2="${x0 - 5}" y2="${y0}" stroke="var(--border-subtle)" stroke-width="1" stroke-dasharray="2,2"/>
-          <line x1="${x0 - 48}" y1="${y1}" x2="${x0 - 5}" y2="${y1}" stroke="var(--border-subtle)" stroke-width="1" stroke-dasharray="2,2"/>
-          <text x="${x0 - 46}" y="${yc + 4}" text-anchor="middle" transform="rotate(-90 ${x0 - 46} ${yc + 4})">Width: ${roofWidth}'-0″</text>
+          <!-- Left Length Callout (Rotated -90°) -->
+          <line x1="${x0 - 52}" y1="${y0}" x2="${x0 - 52}" y2="${y1}" stroke="var(--border-strong)" stroke-width="1.2" marker-start="url(#dimArrowHeadRev)" marker-end="url(#dimArrowHead)"/>
+          <line x1="${x0 - 58}" y1="${y0}" x2="${x0 - 5}" y2="${y0}" stroke="var(--border-subtle)" stroke-width="1" stroke-dasharray="2,2"/>
+          <line x1="${x0 - 58}" y1="${y1}" x2="${x0 - 5}" y2="${y1}" stroke="var(--border-subtle)" stroke-width="1" stroke-dasharray="2,2"/>
+          <text x="${x0 - 58}" y="${yc}" text-anchor="middle" transform="rotate(-90 ${x0 - 58} ${yc})">Length: ${roofLength}'-0″ (${rh.toFixed(0)} px)</text>
 
           <!-- Bottom Gutter Length & DS Spacing Callout -->
-          <text x="${xc}" y="${y1 + 42}" text-anchor="middle" fill="#0284c7" font-weight="700">
+          <text x="${xc}" y="${y1 + 32}" text-anchor="middle" fill="#0284c7" font-weight="700">
             Eave Run: ${roofLength}'-0″ | Spacing: ~${r.effectiveSpacing} ft. o.c.
           </text>
         </g>
       `;
     }
 
-    // 7. Slope & Pitch Floating Badge in Center
+    // 7. Slope & Pitch Floating Badge in Center Top
     svgContent += `
-      <g transform="translate(${xc - 65}, ${y0 + 20})">
+      <g transform="translate(${xc - 65}, ${y0 + 14})">
         <rect width="130" height="22" rx="11" fill="var(--bg-card)" stroke="var(--border-strong)" stroke-width="1" filter="url(#dsShadow)"/>
         <text x="65" y="14.5" fill="var(--text-primary)" font-size="10" font-weight="700" text-anchor="middle" font-family="-apple-system, Segoe UI, Roboto, sans-serif">
           Pitch: ${this.state.pitch}:12 (Factor ${r.pitchFactor.toFixed(2)}×)

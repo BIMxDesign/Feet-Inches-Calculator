@@ -4924,15 +4924,39 @@ body.dark-theme .btn-subtle-pill:hover {
 /* Two Column Grid */
 .gutter-calc-grid {
   display: grid;
-  grid-template-columns: 1fr 1.25fr;
+  grid-template-columns: minmax(380px, 1fr) 1.25fr;
   gap: 20px;
   align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .gutter-diagram-col {
+    position: sticky;
+    top: 16px;
+    align-self: start;
+  }
 }
 
 @media (max-width: 1080px) {
   .gutter-calc-grid {
     grid-template-columns: 1fr;
   }
+  .gutter-diagram-col {
+    position: static;
+  }
+}
+
+/* Hide History Toggle Button specifically when on Gutter & Downspout Calculator */
+body:has(#view-gutter-calculator.active) #historyToggleBtn,
+body:has(#view-gutter-calculator.active) .stage-header-right {
+  display: none !important;
+}
+
+.gutter-header-actions-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .gutter-card {
@@ -5363,7 +5387,8 @@ body.dark-theme .btn-diagram-tool.active {
 
 .gutter-svg-container {
   width: 100%;
-  aspect-ratio: 700 / 480;
+  aspect-ratio: 540 / 680;
+  max-height: calc(100vh - 170px);
   background: var(--bg-panel);
   border: 1px solid var(--border-subtle);
   border-radius: 6px;

@@ -16,7 +16,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
 
   <!-- Windows 11 Fluent Stylesheet -->
-  <link rel="stylesheet" href="style.css?v=54">
+  <link rel="stylesheet" href="style.css?v=56">
 </head>
 <body data-theme="light">
 
@@ -1641,46 +1641,74 @@
         <section id="view-gutter-calculator" class="calc-view">
           <div class="gutter-calc-scroll">
 
-            <!-- Hero Header Card -->
-            <div class="fluent-card gutter-hero-card">
-              <div class="gutter-hero-header">
-                <div class="gutter-hero-title-wrap">
-                  <div class="gutter-badge-row">
-                    <span class="gutter-pill-tag">Roof Drainage &amp; Rainwater Systems</span>
-                    <span class="gutter-spec-tag">SMACNA ASMM</span>
-                    <span class="gutter-code-tag">IBC 1503 / IPC Ch. 11</span>
-                    <span class="gutter-brand-tag">NorthClad® GS Series</span>
-                  </div>
-                  <h3 class="gutter-hero-title">Gutter &amp; Downspout Sizing Calculator</h3>
-                  <p class="gutter-hero-desc">
-                    Architectural roof drainage calculator sizing commercial and residential gutters and downspouts. Evaluates localized rainfall intensity (10-yr &amp; 100-yr storms), SMACNA pitch expansion factors, hydraulic flow rate ($Q$ in GPM), and provides real-time interactive roof footprint and downspout layout visualization.
-                  </p>
-                </div>
-                <div class="gutter-hero-actions">
-                  <button type="button" class="btn-subtle-pill" id="gutterViewCodeTablesBtn" title="View IBC &amp; SMACNA Code Sizing Tables">
-                    <span class="icon">📖</span> Code Tables
-                  </button>
-                  <button type="button" class="btn-subtle-pill" id="gutterCopySpecBtn" title="Copy Drainage Specification">
-                    <span class="icon">📋</span> Copy Spec
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <!-- Two-Column Responsive Grid -->
+            <!-- Two-Column Responsive Grid (Diagram on Left, Inputs & Results on Right) -->
             <div class="gutter-calc-grid">
               
-              <!-- LEFT COLUMN: Inputs & Controls -->
+              <!-- LEFT COLUMN: Interactive Roof Footprint Diagram (Green Box Area, Rotated 90°) -->
+              <div class="gutter-diagram-col">
+                <!-- CARD: Interactive Roof Footprint Diagram -->
+                <div class="fluent-card gutter-card gutter-diagram-card">
+                  <div class="gutter-diagram-header">
+                    <div class="gutter-card-title-group">
+                      <span class="gutter-card-icon">🗺️</span>
+                      <h4 class="gutter-card-title">Interactive Roof Footprint &amp; Drainage Layout</h4>
+                    </div>
+                    <div class="diagram-tool-buttons">
+                      <button type="button" class="btn-diagram-tool active" id="btnToggleFlow" title="Toggle Water Runoff Flow Arrows">
+                        <span class="tool-icon">🌊</span> Flow
+                      </button>
+                      <button type="button" class="btn-diagram-tool active" id="btnToggleDims" title="Toggle Dimension Lines">
+                        <span class="tool-icon">📏</span> Dims
+                      </button>
+                      <button type="button" class="btn-diagram-tool active" id="btnToggleZones" title="Toggle Tributary Catchment Zones">
+                        <span class="tool-icon">🎯</span> Zones
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- SVG Diagram Stage (Rotated 90°: Portrait Orientation) -->
+                  <div class="gutter-svg-container" id="gutterSvgContainer">
+                    <svg id="gutterRoofSvg" class="gutter-roof-svg" viewBox="0 0 540 680" preserveAspectRatio="xMidYMid meet">
+                      <!-- Rendered dynamically -->
+                    </svg>
+                  </div>
+
+                  <!-- Interactive Diagram Legend / Status Bar -->
+                  <div class="gutter-diagram-legend" id="gutterDiagramLegend">
+                    <span class="legend-item"><span class="legend-swatch roof-swatch"></span> Roof Surface</span>
+                    <span class="legend-item"><span class="legend-swatch ridge-swatch"></span> Ridge Line</span>
+                    <span class="legend-item"><span class="legend-swatch gutter-swatch"></span> Gutter Eave (<span id="legGutterLen">120 ft</span>)</span>
+                    <span class="legend-item"><span class="legend-swatch ds-swatch"></span> Downspouts (<span id="legDsCount">4 DS</span>)</span>
+                    <span class="legend-item"><span class="legend-swatch flow-swatch"></span> Drainage Flow</span>
+                  </div>
+
+                  <!-- Active Downspout Inspector Chip -->
+                  <div id="gutterDsInspector" class="gutter-ds-inspector">
+                    <span class="inspector-badge">Downspout Inspector</span>
+                    <span class="inspector-text" id="gutterDsInspectorText">Hover over or click any downspout marker (DS) in the drawing to view its catchment tributary.</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- RIGHT COLUMN: Location & Rainfall Intensity, Roof Footprint, Gutter Runs, Sizing Results -->
               <div class="gutter-inputs-col">
                 
-                <!-- Card 1: Location & Storm Intensity -->
+                <!-- Card 1: Location & Storm Intensity (with Code Tables & Copy Spec Actions) -->
                 <div class="fluent-card gutter-card">
                   <div class="gutter-card-header">
                     <div class="gutter-card-title-group">
                       <span class="gutter-card-icon">📍</span>
                       <h4 class="gutter-card-title">Location &amp; Rainfall Intensity</h4>
                     </div>
-                    <span class="gutter-header-badge" id="gutterStormRateBadge">3.3 in./hr (100-Yr)</span>
+                    <div class="gutter-header-actions-wrap">
+                      <button type="button" class="btn-subtle-pill" id="gutterViewCodeTablesBtn" title="View IBC &amp; SMACNA Code Sizing Tables">
+                        <span class="icon">📖</span> Code Tables
+                      </button>
+                      <button type="button" class="btn-subtle-pill" id="gutterCopySpecBtn" title="Copy Drainage Specification">
+                        <span class="icon">📋</span> Copy Spec
+                      </button>
+                      <span class="gutter-header-badge" id="gutterStormRateBadge">3.3 in./hr (100-Yr)</span>
+                    </div>
                   </div>
 
                   <div class="gutter-form-group">
@@ -1871,55 +1899,7 @@
                   </div>
                 </div>
 
-              </div>
-
-              <!-- RIGHT COLUMN: Interactive Roof Footprint Diagram & Output Results -->
-              <div class="gutter-outputs-col">
-
-                <!-- CARD: Interactive Roof Footprint Diagram -->
-                <div class="fluent-card gutter-card gutter-diagram-card">
-                  <div class="gutter-diagram-header">
-                    <div class="gutter-card-title-group">
-                      <span class="gutter-card-icon">🗺️</span>
-                      <h4 class="gutter-card-title">Interactive Roof Footprint &amp; Drainage Layout</h4>
-                    </div>
-                    <div class="diagram-tool-buttons">
-                      <button type="button" class="btn-diagram-tool active" id="btnToggleFlow" title="Toggle Water Runoff Flow Arrows">
-                        <span class="tool-icon">🌊</span> Flow
-                      </button>
-                      <button type="button" class="btn-diagram-tool active" id="btnToggleDims" title="Toggle Dimension Lines">
-                        <span class="tool-icon">📏</span> Dims
-                      </button>
-                      <button type="button" class="btn-diagram-tool active" id="btnToggleZones" title="Toggle Tributary Catchment Zones">
-                        <span class="tool-icon">🎯</span> Zones
-                      </button>
-                    </div>
-                  </div>
-
-                  <!-- SVG Diagram Stage -->
-                  <div class="gutter-svg-container" id="gutterSvgContainer">
-                    <svg id="gutterRoofSvg" class="gutter-roof-svg" viewBox="0 0 700 480" preserveAspectRatio="xMidYMid meet">
-                      <!-- Rendered dynamically -->
-                    </svg>
-                  </div>
-
-                  <!-- Interactive Diagram Legend / Status Bar -->
-                  <div class="gutter-diagram-legend" id="gutterDiagramLegend">
-                    <span class="legend-item"><span class="legend-swatch roof-swatch"></span> Roof Surface</span>
-                    <span class="legend-item"><span class="legend-swatch ridge-swatch"></span> Ridge Line</span>
-                    <span class="legend-item"><span class="legend-swatch gutter-swatch"></span> Gutter Eave (<span id="legGutterLen">120 ft</span>)</span>
-                    <span class="legend-item"><span class="legend-swatch ds-swatch"></span> Downspouts (<span id="legDsCount">4 DS</span>)</span>
-                    <span class="legend-item"><span class="legend-swatch flow-swatch"></span> Drainage Flow</span>
-                  </div>
-
-                  <!-- Active Downspout Inspector Chip -->
-                  <div id="gutterDsInspector" class="gutter-ds-inspector">
-                    <span class="inspector-badge">Downspout Inspector</span>
-                    <span class="inspector-text" id="gutterDsInspectorText">Hover over or click any downspout marker (DS) in the drawing to view its catchment tributary.</span>
-                  </div>
-                </div>
-
-                <!-- CARD: Sizing Recommendations & Hydraulic Capacity -->
+                <!-- Card 4: Sizing Recommendations & Hydraulic Capacity -->
                 <div class="fluent-card gutter-card gutter-results-card">
                   <div class="gutter-card-header">
                     <div class="gutter-card-title-group">
@@ -2111,6 +2091,6 @@
   <div id="toastNotification" class="win-toast" role="status" aria-live="polite"></div>
 
   <!-- Application Script -->
-  <script src="app.js?v=54"></script>
+  <script src="app.js?v=55"></script>
 </body>
 </html>
