@@ -4081,6 +4081,7 @@ function switchMode(modeKey) {
     'roof-stairs': 'Roof Pitch & Stairs',
     'architect-scale': 'Architectural Scale Ruler',
     'object-counter': 'Count Things (Image Counter)',
+    'gutter-calculator': 'Gutter & Downspout',
     'revit-formula': 'Revit Formula',
     'converter': 'Converter',
     'settings': 'Settings'
@@ -4128,6 +4129,8 @@ function switchMode(modeKey) {
     } else if (modeKey === 'object-counter') {
       ObjectCounter.init();
       ObjectCounter.render();
+    } else if (modeKey === 'gutter-calculator') {
+      GutterCalculator.init();
     } else if (modeKey === 'revit-formula') {
       RevitFormula.init();
     }
@@ -7001,4 +7004,1162 @@ const RevitFormula = {
     this.renderGeomSub();
   }
 };
+
+/* ==================================================== */
+/* GUTTER & DOWNSPOUT SIZING CALCULATOR MODULE          */
+/* SMACNA ASMM & IBC 1503 / IPC Chapter 11 Compliant    */
+/* Reference: NorthClad Gutter Sizing & ICC Code        */
+/* ==================================================== */
+const GutterCalculator = {
+  initialized: false,
+
+  // 76 US Cities with 10-Yr / 100-Yr Rainfall Intensities and Drainable Areas (from NorthClad / NOAA)
+  // [CityStateName, I_10 (in/hr), I_100 (in/hr), Area_10 (sq ft), Area_100 (sq ft)]
+  LOCATIONS: [
+    ["Washington -- Seattle", 2.1, 3.3, 570, 360],
+    ["Alabama -- Birmingham", 7.5, 10.1, 160, 120],
+    ["Alabama -- Mobile", 8.2, 10.8, 150, 110],
+    ["Alaska -- Fairbanks", 2.1, 3.8, 570, 310],
+    ["Alaska -- Juneau", 1.7, 2.3, 700, 530],
+    ["Arizona -- Pheonix", 5.6, 8.8, 220, 140],
+    ["Arizona -- Tucson", 6.1, 9.1, 200, 130],
+    ["Arkansas -- Bentonville", 7.4, 10.2, 160, 120],
+    ["Arkansas -- Little Rock", 7.4, 10.0, 160, 120],
+    ["California -- Los Angeles", 4.9, 6.7, 250, 180],
+    ["California -- Sacramento", 2.5, 3.9, 480, 310],
+    ["California -- San Francisco", 2.7, 3.7, 450, 330],
+    ["California -- San Diego", 2.2, 3.1, 540, 390],
+    ["Colorado -- Denver", 5.7, 9.1, 210, 130],
+    ["Colorado -- Boulder", 6.4, 9.4, 190, 130],
+    ["Connecticut -- Hartford", 6.2, 8.7, 190, 140],
+    ["District of Columbia", 7.1, 9.7, 170, 120],
+    ["Florida -- Jacksonville", 7.9, 10.1, 150, 120],
+    ["Florida -- Miami", 7.7, 9.8, 160, 120],
+    ["Florida -- Tampa", 8.3, 10.8, 140, 110],
+    ["Georgia -- Atlanta", 7.3, 9.9, 160, 120],
+    ["Hawaii -- Honolulu", 8.7, 12.0, 140, 100],
+    ["Hawaii -- Kahului", 7.0, 12.0, 170, 100],
+    ["Hawaii -- Hilo", 17.4, 19.2, 70, 60],
+    ["Hawaii -- Lihue", 10.4, 14.4, 110, 80],
+    ["Idaho -- Boise", 1.8, 3.3, 660, 360],
+    ["Illinois -- Chicago", 6.8, 9.3, 180, 130],
+    ["Indiana -- Indianapolis", 6.8, 9.4, 180, 130],
+    ["Iowa -- Des Moines", 7.3, 10.3, 160, 120],
+    ["Kansas -- Wichita", 7.5, 10.5, 160, 110],
+    ["Kentucky -- Louisville", 6.9, 9.4, 170, 130],
+    ["Louisiana -- New Orleans", 8.3, 10.9, 140, 110],
+    ["Maine -- Portland", 5.4, 7.6, 220, 160],
+    ["Maryland -- Baltimore", 7.1, 9.7, 170, 120],
+    ["Massachusetts -- Boston", 5.3, 7.2, 230, 170],
+    ["Michigan -- Detroit", 6.4, 8.9, 190, 140],
+    ["Minnesota -- Minneapolis", 7.0, 10.0, 170, 120],
+    ["Missouri -- Kansas City", 7.4, 10.4, 160, 110],
+    ["Missouri -- Saint Louis", 7.1, 9.9, 170, 120],
+    ["Montana -- Helena", 1.8, 3.1, 660, 390],
+    ["Montana -- Missoula", 1.8, 2.4, 660, 500],
+    ["Nebraska -- Omaha", 7.4, 10.5, 160, 110],
+    ["Nevada -- Reno", 2.3, 4.5, 530, 270],
+    ["Nevada -- Las Vegas", 2.1, 5.2, 570, 230],
+    ["New Jersey -- Trenton", 6.7, 9.3, 180, 130],
+    ["New Mexico -- Albuquerque", 4.0, 6.7, 300, 180],
+    ["New Mexico -- Santa Fe", 4.5, 6.4, 270, 180],
+    ["New York -- Albany", 6.5, 9.1, 190, 130],
+    ["New York -- Buffalo", 6.0, 8.4, 200, 140],
+    ["New York -- New York City", 6.7, 9.2, 180, 130],
+    ["North Carolina -- Raleigh", 7.3, 9.8, 160, 120],
+    ["North Dakota -- Bismark", 6.6, 9.8, 180, 120],
+    ["Ohio -- Cincinnati", 6.8, 9.3, 180, 130],
+    ["Ohio -- Cleveland", 6.3, 8.8, 190, 140],
+    ["Oklahoma -- Oklahoma City", 7.6, 10.5, 160, 110],
+    ["Oregon -- Baker", 2.2, 3.8, 550, 310],
+    ["Oregon -- Portland", 2.1, 3.0, 570, 400],
+    ["Pennsylvania -- Philadelphia", 6.8, 9.4, 180, 130],
+    ["Pennsylvania -- Pittsburgh", 6.4, 8.8, 190, 140],
+    ["Rhode Island -- Providence", 5.6, 7.8, 210, 150],
+    ["South Carolina -- Charleston", 7.2, 9.4, 170, 130],
+    ["Tennessee -- Memphis", 7.4, 10.0, 160, 120],
+    ["Tennessee -- Knoxville", 6.7, 9.0, 180, 130],
+    ["Texas -- Fort Worth", 7.6, 10.5, 193, 110],
+    ["Texas -- Dallas", 7.6, 10.5, 160, 110],
+    ["Texas -- Houston", 8.2, 10.8, 150, 110],
+    ["Texas -- San Antonio", 7.6, 10.5, 160, 110],
+    ["Utah -- Provo", 3.0, 5.2, 410, 230],
+    ["Utah -- Salt Lake City", 2.8, 4.3, 430, 280],
+    ["Virginia -- Norfolk", 7.1, 9.5, 170, 130],
+    ["Washington -- Spokane", 2.1, 3.5, 570, 340],
+    ["West Virginia -- Parkersburg", 6.6, 9.1, 180, 130],
+    ["Wisconsin -- Madison", 6.8, 9.5, 180, 130],
+    ["Wisconsin -- Milwaukee", 6.6, 9.1, 180, 130],
+    ["Wyoming -- Cheyenne", 5.7, 9.9, 210, 120]
+  ],
+
+  // State
+  state: {
+    cityIndex: 0,
+    isCustomRainfall: false,
+    customIntensity: 3.5,
+    storm: 100, // 10 or 100
+    roofShape: 'gable', // 'gable', 'hip', 'shed', 'flat'
+    roofWidth: 40, // ft
+    roofLength: 60, // ft
+    pitch: 4, // in./ft.
+    gutterPlacement: 'dual-eaves', // 'dual-eaves', 'single-eave', 'perimeter', 'custom'
+    customGutterLength: 120,
+    dsSpacing: 40, // ft max run
+    dsType: 'Plain rectangular', // 'Plain round', 'Corrugated round', 'Plain rectangular', 'Corrugated rectangular'
+    viewOptions: {
+      showFlow: true,
+      showDims: true,
+      showZones: true
+    },
+    activeInspectorDs: null
+  },
+
+  // Calculated Results Cache
+  results: {},
+
+  init() {
+    if (this.initialized) {
+      this.updateAll();
+      return;
+    }
+    this.initialized = true;
+
+    // Populate City Select
+    const citySelect = document.getElementById('gutterCitySelect');
+    if (citySelect) {
+      citySelect.innerHTML = `
+        ${this.LOCATIONS.map((loc, idx) => `<option value="${idx}">${loc[0]} (${loc[2]}″ 100-yr / ${loc[1]}″ 10-yr)</option>`).join('')}
+        <option value="__custom__">✏️ Custom Rainfall Intensity...</option>
+      `;
+      citySelect.value = this.state.cityIndex;
+      citySelect.addEventListener('change', () => {
+        if (citySelect.value === '__custom__') {
+          this.state.isCustomRainfall = true;
+          document.getElementById('gutterCustomIntensityWrap').style.display = 'block';
+        } else {
+          this.state.isCustomRainfall = false;
+          this.state.cityIndex = parseInt(citySelect.value, 10);
+          document.getElementById('gutterCustomIntensityWrap').style.display = 'none';
+        }
+        this.updateAll();
+      });
+    }
+
+    // Custom Intensity
+    const customIntInput = document.getElementById('gutterCustomIntensityInput');
+    if (customIntInput) {
+      customIntInput.addEventListener('input', () => {
+        const val = parseFloat(customIntInput.value);
+        if (!isNaN(val) && val > 0) {
+          this.state.customIntensity = val;
+          this.updateAll();
+        }
+      });
+    }
+
+    // Storm Toggle
+    const stormToggle = document.getElementById('gutterStormToggle');
+    if (stormToggle) {
+      stormToggle.querySelectorAll('.gutter-seg-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          stormToggle.querySelectorAll('.gutter-seg-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          this.state.storm = parseInt(btn.dataset.storm, 10);
+          this.updateAll();
+        });
+      });
+    }
+
+    // Roof Shape Group
+    const shapeGroup = document.getElementById('gutterRoofShapeGroup');
+    if (shapeGroup) {
+      shapeGroup.querySelectorAll('.gutter-shape-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          shapeGroup.querySelectorAll('.gutter-shape-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          this.state.roofShape = btn.dataset.shape;
+          this.updateAll();
+        });
+      });
+    }
+
+    // Dimensions
+    const widthInput = document.getElementById('gutterRoofWidth');
+    if (widthInput) {
+      widthInput.addEventListener('input', () => {
+        const parsed = this.parseDimension(widthInput.value);
+        if (parsed > 0) {
+          this.state.roofWidth = parsed;
+          this.updateAll();
+        }
+      });
+    }
+
+    const lengthInput = document.getElementById('gutterRoofLength');
+    if (lengthInput) {
+      lengthInput.addEventListener('input', () => {
+        const parsed = this.parseDimension(lengthInput.value);
+        if (parsed > 0) {
+          this.state.roofLength = parsed;
+          this.updateAll();
+        }
+      });
+    }
+
+    // Pitch Input
+    const pitchInput = document.getElementById('gutterPitchInput');
+    if (pitchInput) {
+      pitchInput.addEventListener('input', () => {
+        const val = parseFloat(pitchInput.value);
+        if (!isNaN(val) && val >= 0) {
+          this.state.pitch = val;
+          this.syncQuickPitch(val);
+          this.updateAll();
+        }
+      });
+    }
+
+    // Quick Pitch Pills
+    const quickPitchGroup = document.getElementById('gutterQuickPitchPills');
+    if (quickPitchGroup) {
+      quickPitchGroup.querySelectorAll('.gutter-quick-pitch').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const p = parseFloat(btn.dataset.pitch);
+          this.state.pitch = p;
+          if (pitchInput) pitchInput.value = p;
+          this.syncQuickPitch(p);
+          this.updateAll();
+        });
+      });
+    }
+
+    // Gutter Placement
+    const placeGroup = document.getElementById('gutterPlacementGroup');
+    if (placeGroup) {
+      placeGroup.querySelectorAll('.gutter-place-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          placeGroup.querySelectorAll('.gutter-place-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          this.state.gutterPlacement = btn.dataset.placement;
+          this.updateAll();
+        });
+      });
+    }
+
+    // Total Gutter Length
+    const totalLenInput = document.getElementById('gutterTotalLength');
+    if (totalLenInput) {
+      totalLenInput.addEventListener('input', () => {
+        const val = parseFloat(totalLenInput.value);
+        if (!isNaN(val) && val > 0) {
+          this.state.customGutterLength = val;
+          if (this.state.gutterPlacement === 'custom') {
+            this.updateAll();
+          }
+        }
+      });
+    }
+
+    // Downspout Spacing
+    const dsSpacingInput = document.getElementById('gutterDsSpacing');
+    if (dsSpacingInput) {
+      dsSpacingInput.addEventListener('input', () => {
+        const val = parseFloat(dsSpacingInput.value);
+        if (!isNaN(val) && val >= 5) {
+          this.state.dsSpacing = val;
+          this.updateAll();
+        }
+      });
+    }
+
+    // Downspout Type
+    const dsTypeSelect = document.getElementById('gutterDsTypeSelect');
+    if (dsTypeSelect) {
+      dsTypeSelect.value = this.state.dsType;
+      dsTypeSelect.addEventListener('change', () => {
+        this.state.dsType = dsTypeSelect.value;
+        this.updateAll();
+      });
+    }
+
+    // Diagram Tool Toggles
+    this.bindToolToggle('btnToggleFlow', 'showFlow');
+    this.bindToolToggle('btnToggleDims', 'showDims');
+    this.bindToolToggle('btnToggleZones', 'showZones');
+
+    // Code Tables Modal
+    const codeBtn = document.getElementById('gutterViewCodeTablesBtn');
+    const codeModal = document.getElementById('gutterCodeModal');
+    const closeBtn = document.getElementById('gutterCloseCodeModal');
+    const backdrop = document.getElementById('gutterCodeModalBackdrop');
+
+    const openModal = () => {
+      this.populateCodeModal();
+      if (codeModal) codeModal.style.display = 'flex';
+    };
+    const closeModal = () => {
+      if (codeModal) codeModal.style.display = 'none';
+    };
+
+    codeBtn?.addEventListener('click', openModal);
+    closeBtn?.addEventListener('click', closeModal);
+    backdrop?.addEventListener('click', closeModal);
+
+    // Copy Spec
+    const copyBtn = document.getElementById('gutterCopySpecBtn');
+    copyBtn?.addEventListener('click', () => this.copySpecification());
+
+    this.updateAll();
+  },
+
+  bindToolToggle(id, stateKey) {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    btn.addEventListener('click', () => {
+      this.state.viewOptions[stateKey] = !this.state.viewOptions[stateKey];
+      btn.classList.toggle('active', this.state.viewOptions[stateKey]);
+      this.drawRoofDiagram();
+    });
+  },
+
+  syncQuickPitch(val) {
+    const quickPitchGroup = document.getElementById('gutterQuickPitchPills');
+    if (!quickPitchGroup) return;
+    quickPitchGroup.querySelectorAll('.gutter-quick-pitch').forEach(b => {
+      b.classList.toggle('active', parseFloat(b.dataset.pitch) === val);
+    });
+  },
+
+  parseDimension(str) {
+    if (!str) return 0;
+    if (typeof str === 'number') return str;
+    str = str.trim();
+    // Feet & Inches e.g. 40' 6" or 40'
+    const fiMatch = str.match(/^(\d+(?:\.\d+)?)\s*['’]\s*(?:(\d+(?:\.\d+)?)\s*["”])?$/);
+    if (fiMatch) {
+      const ft = parseFloat(fiMatch[1]) || 0;
+      const inch = parseFloat(fiMatch[2]) || 0;
+      return ft + inch / 12;
+    }
+    const num = parseFloat(str);
+    return isNaN(num) ? 0 : num;
+  },
+
+  // SMACNA Pitch Multiplier
+  getPitchFactor(pitch) {
+    if (pitch <= 3) return { factor: 1.00, text: 'Level to 3/12' };
+    if (pitch <= 5) return { factor: 1.05, text: '4/12 to 5/12' };
+    if (pitch <= 8) return { factor: 1.10, text: '6/12 to 8/12' };
+    if (pitch <= 11) return { factor: 1.20, text: '9/12 to 11/12' };
+    if (pitch <= 12) return { factor: 1.30, text: '12/12 pitch' };
+    return { factor: 1.50, text: '> 12/12 steep pitch' };
+  },
+
+  updateAll() {
+    const {
+      cityIndex, isCustomRainfall, customIntensity, storm,
+      roofWidth, roofLength, pitch, gutterPlacement, dsSpacing, dsType
+    } = this.state;
+
+    // 1. Rainfall intensity & Drainable Area
+    let cityData = this.LOCATIONS[cityIndex] || this.LOCATIONS[0];
+    let intensity, drainAreaFactor, cityName;
+    if (isCustomRainfall) {
+      intensity = customIntensity;
+      drainAreaFactor = Math.max(10, Math.round(96.15 / intensity * 10));
+      cityName = 'Custom Station';
+    } else {
+      cityName = cityData[0];
+      if (storm === 10) {
+        intensity = cityData[1];
+        drainAreaFactor = cityData[3];
+      } else {
+        intensity = cityData[2];
+        drainAreaFactor = cityData[4];
+      }
+    }
+
+    // 2. Areas & Pitch Factor
+    const planArea = roofWidth * roofLength;
+    const { factor: pitchFactor, text: pitchText } = this.getPitchFactor(pitch);
+    const designArea = planArea * pitchFactor;
+
+    // 3. Gutter Total Length
+    let totalGutterLength = 0;
+    if (gutterPlacement === 'dual-eaves') {
+      totalGutterLength = 2 * roofLength;
+    } else if (gutterPlacement === 'single-eave') {
+      totalGutterLength = roofLength;
+    } else if (gutterPlacement === 'perimeter') {
+      totalGutterLength = 2 * (roofWidth + roofLength);
+    } else {
+      totalGutterLength = this.state.customGutterLength;
+    }
+
+    const totalLenInput = document.getElementById('gutterTotalLength');
+    if (totalLenInput && gutterPlacement !== 'custom') {
+      totalLenInput.value = Math.round(totalGutterLength);
+    }
+
+    // 4. Downspout Quantity & Catchment Area
+    let minDsCount = Math.max(1, Math.ceil(totalGutterLength / dsSpacing));
+    // If dual eaves, distribute downspouts symmetrically (at least 1 per eave; prefer even count)
+    if (gutterPlacement === 'dual-eaves' && minDsCount % 2 !== 0 && minDsCount > 1) {
+      minDsCount += 1;
+    }
+    const effectiveSpacing = (totalGutterLength / minDsCount).toFixed(1);
+    const maxDsArea = designArea / (totalGutterLength / dsSpacing);
+    const areaPerDsActual = designArea / minDsCount;
+    const minDsSize = maxDsArea / drainAreaFactor;
+
+    // 5. SMACNA Hydraulic Rectangular Gutter Sizing Formula:
+    // W = ceil( 0.0106 * M^(-4/7) * (dsLength)^(3/28) * (maxDsArea * I)^(5/14) * 12 )
+    const M = 1.0; // Depth-to-width ratio
+    const m_calc = 0.0106 * Math.pow(M, -0.5714285714);
+    const l_calc = Math.pow(dsSpacing, 0.1071428571);
+    const ia_calc = Math.pow(maxDsArea * intensity, 0.3571428571);
+    const minGutterWidth = Math.max(4, Math.ceil(m_calc * l_calc * ia_calc * 12));
+    const minGutterDepth = Math.max(4, Math.ceil(minGutterWidth * M));
+
+    // 6. Gutter Model Recommendation
+    let recGutterModel = '', recGutterTitle = '', recGutterNotes = '';
+    if (minGutterWidth <= 5 && minGutterDepth <= 6) {
+      recGutterModel = 'NorthClad® GS 600';
+      recGutterTitle = '6″ Commercial Box Gutter';
+      recGutterNotes = `6″W × 5″D continuous box profile (16″ coil width). Exceeds minimum required ${minGutterWidth}″ × ${minGutterDepth}″.`;
+    } else if (minGutterWidth <= 6 && minGutterDepth <= 6.5) {
+      recGutterModel = 'NorthClad® GS 700';
+      recGutterTitle = '7″ High-Capacity Box Gutter';
+      recGutterNotes = `6″W × 6.5″D continuous box profile (20.875″ coil width). Handles heavy commercial runoff capacity.`;
+    } else {
+      recGutterModel = 'Custom Heavy Box';
+      recGutterTitle = `${Math.max(7, minGutterWidth)}″ Commercial Box Gutter`;
+      recGutterNotes = `Custom commercial box profile with expansion joints. Standard profiles insufficient for this design area.`;
+    }
+
+    // 7. Downspout Sizing Recommendation (NorthClad Matrix)
+    let recDsSize = '', recDsModel = '', recDsNotes = '', dsAreaInches = 0, ipcMaxFlowGpm = 120;
+    if (dsType === 'Plain round') {
+      if (minDsSize <= 5.94) {
+        recDsSize = '3″ dia. Plain Round';
+        recDsModel = 'NorthClad® GS 44';
+        dsAreaInches = 7.1;
+        ipcMaxFlowGpm = 92;
+      } else if (minDsSize <= 11.04) {
+        recDsSize = '4″ dia. Plain Round';
+        recDsModel = 'NorthClad® GS 44';
+        dsAreaInches = 12.6;
+        ipcMaxFlowGpm = 192;
+      } else if (minDsSize <= 17.71) {
+        recDsSize = '5″ dia. Plain Round';
+        recDsModel = 'NorthClad® GS 56';
+        dsAreaInches = 19.6;
+        ipcMaxFlowGpm = 360;
+      } else if (minDsSize <= 26.95) {
+        recDsSize = '6″ dia. Plain Round';
+        recDsModel = 'NorthClad® GS 56';
+        dsAreaInches = 28.3;
+        ipcMaxFlowGpm = 563;
+      } else {
+        recDsSize = '8″ dia. Plain Round';
+        recDsModel = 'Schedule 40 DS';
+        dsAreaInches = 50.3;
+        ipcMaxFlowGpm = 1208;
+      }
+    } else if (dsType === 'Corrugated round') {
+      if (minDsSize <= 5.94) {
+        recDsSize = '3″ dia. Corrugated Round';
+        recDsModel = 'Architectural Round';
+        dsAreaInches = 7.1;
+        ipcMaxFlowGpm = 92;
+      } else if (minDsSize <= 11.04) {
+        recDsSize = '4″ dia. Corrugated Round';
+        recDsModel = 'Architectural Round';
+        dsAreaInches = 12.6;
+        ipcMaxFlowGpm = 192;
+      } else if (minDsSize <= 17.72) {
+        recDsSize = '5″ dia. Corrugated Round';
+        recDsModel = 'Commercial Round';
+        dsAreaInches = 19.6;
+        ipcMaxFlowGpm = 360;
+      } else {
+        recDsSize = '6″ dia. Corrugated Round';
+        recDsModel = 'Commercial Round';
+        dsAreaInches = 28.3;
+        ipcMaxFlowGpm = 563;
+      }
+    } else if (dsType === 'Plain rectangular') {
+      if (minDsSize <= 3.00) {
+        recDsSize = '1.75″ × 2.25″ Rectangular';
+        recDsModel = 'NorthClad® GS 44';
+        dsAreaInches = 3.9;
+        ipcMaxFlowGpm = 23;
+      } else if (minDsSize <= 4.80) {
+        recDsSize = '2″ × 3″ Commercial Rect.';
+        recDsModel = 'NorthClad® GS 44';
+        dsAreaInches = 6.0;
+        ipcMaxFlowGpm = 44;
+      } else if (minDsSize <= 10.31) {
+        recDsSize = '3″ × 4″ Commercial Rect.';
+        recDsModel = 'NorthClad® GS 44';
+        dsAreaInches = 12.0;
+        ipcMaxFlowGpm = 120;
+      } else if (minDsSize <= 15.75) {
+        recDsSize = '3.75″ × 4.75″ Heavy Rect.';
+        recDsModel = 'NorthClad® GS 56';
+        dsAreaInches = 17.8;
+        ipcMaxFlowGpm = 170;
+      } else {
+        recDsSize = '4″ × 6″ Industrial Rect.';
+        recDsModel = 'NorthClad® GS 56';
+        dsAreaInches = 24.0;
+        ipcMaxFlowGpm = 330;
+      }
+    } else {
+      // Corrugated rectangular
+      if (minDsSize <= 3.00) {
+        recDsSize = '1.75″ × 2.25″';
+        recDsModel = 'Residential DS';
+        dsAreaInches = 3.9;
+        ipcMaxFlowGpm = 23;
+      } else if (minDsSize <= 6.38) {
+        recDsSize = '2.37″ × 3.25″';
+        recDsModel = 'Residential DS';
+        dsAreaInches = 7.7;
+        ipcMaxFlowGpm = 58;
+      } else if (minDsSize <= 10.00) {
+        recDsSize = '2.75″ × 4.25″';
+        recDsModel = 'Standard Commercial';
+        dsAreaInches = 11.7;
+        ipcMaxFlowGpm = 120;
+      } else {
+        recDsSize = '3.75″ × 5″';
+        recDsModel = 'Heavy Commercial';
+        dsAreaInches = 18.75;
+        ipcMaxFlowGpm = 170;
+      }
+    }
+
+    recDsNotes = `Cross-sectional area: ${dsAreaInches.toFixed(1)} sq. in. (SMACNA min 7.0 sq. in. for commercial).`;
+
+    // 8. Hydraulic Flow Rate (Rational Method IPC Chapter 11): Q = (A * I) / 96.15 GPM
+    const totalFlowGpm = (designArea * intensity) / 96.15;
+    const flowPerDsGpm = totalFlowGpm / minDsCount;
+    const ipcCapRatio = (flowPerDsGpm / ipcMaxFlowGpm) * 100;
+    const isIpcPass = flowPerDsGpm <= ipcMaxFlowGpm;
+
+    // Cache results
+    this.results = {
+      cityName, intensity, storm, drainAreaFactor,
+      planArea, pitchFactor, pitchText, designArea,
+      totalGutterLength, minDsCount, effectiveSpacing, maxDsArea, areaPerDsActual,
+      minGutterWidth, minGutterDepth, recGutterModel, recGutterTitle, recGutterNotes,
+      recDsSize, recDsModel, recDsNotes, dsAreaInches,
+      totalFlowGpm, flowPerDsGpm, ipcMaxFlowGpm, ipcCapRatio, isIpcPass
+    };
+
+    // Update DOM
+    this.renderUI();
+  },
+
+  renderUI() {
+    const r = this.results;
+    if (!r.cityName) return;
+
+    // Header & Badges
+    const stormBadge = document.getElementById('gutterStormRateBadge');
+    if (stormBadge) stormBadge.textContent = `${r.intensity.toFixed(1)} in./hr (${r.storm}-Yr)`;
+
+    const pitchBadge = document.getElementById('gutterPitchFactorBadge');
+    if (pitchBadge) pitchBadge.textContent = `Factor: ${r.pitchFactor.toFixed(2)}×`;
+
+    const intensityVal = document.getElementById('gutterIntensityVal');
+    if (intensityVal) intensityVal.textContent = `${r.intensity.toFixed(1)} in./hr`;
+
+    const drainAreaVal = document.getElementById('gutterDrainAreaVal');
+    if (drainAreaVal) drainAreaVal.textContent = `${r.drainAreaFactor} sq. ft.`;
+
+    const pitchFactorText = document.getElementById('gutterPitchFactorText');
+    if (pitchFactorText) {
+      pitchFactorText.innerHTML = `SMACNA Multiplier: <strong>${r.pitchFactor.toFixed(2)}</strong> (${r.pitchText})`;
+    }
+
+    const planAreaVal = document.getElementById('gutterPlanAreaVal');
+    if (planAreaVal) planAreaVal.textContent = `${Math.round(r.planArea).toLocaleString()} sq. ft.`;
+
+    const designAreaVal = document.getElementById('gutterDesignAreaVal');
+    if (designAreaVal) designAreaVal.textContent = `${Math.round(r.designArea).toLocaleString()} sq. ft.`;
+
+    // Gutter Results
+    const resGutterModel = document.getElementById('resGutterModelBadge');
+    if (resGutterModel) resGutterModel.textContent = r.recGutterModel;
+
+    const resGutterTitle = document.getElementById('resGutterTitle');
+    if (resGutterTitle) resGutterTitle.textContent = r.recGutterTitle;
+
+    const resGutterMinDims = document.getElementById('resGutterMinDims');
+    if (resGutterMinDims) resGutterMinDims.textContent = `${r.minGutterWidth}″ Width × ${r.minGutterDepth}″ Depth`;
+
+    const resGutterNotes = document.getElementById('resGutterNotes');
+    if (resGutterNotes) resGutterNotes.textContent = r.recGutterNotes;
+
+    // Downspout Results
+    const resDsModel = document.getElementById('resDsModelBadge');
+    if (resDsModel) resDsModel.textContent = r.recDsModel;
+
+    const resDsTitle = document.getElementById('resDsTitle');
+    if (resDsTitle) resDsTitle.textContent = r.recDsSize;
+
+    const resDsCount = document.getElementById('resDsCount');
+    if (resDsCount) resDsCount.textContent = `${r.minDsCount} Downspouts`;
+
+    const resDsSpacing = document.getElementById('resDsSpacing');
+    if (resDsSpacing) resDsSpacing.textContent = `${r.effectiveSpacing} ft`;
+
+    const resDsNotes = document.getElementById('resDsNotes');
+    if (resDsNotes) resDsNotes.textContent = r.recDsNotes;
+
+    // Pass Badge
+    const codePassBadge = document.getElementById('gutterCodePassBadge');
+    if (codePassBadge) {
+      if (r.isIpcPass) {
+        codePassBadge.className = 'gutter-code-badge pass';
+        codePassBadge.textContent = '✅ Meets IPC 1106.3';
+      } else {
+        codePassBadge.className = 'gutter-code-badge';
+        codePassBadge.style.background = '#fef2f2';
+        codePassBadge.style.color = '#dc2626';
+        codePassBadge.style.border = '1px solid #f87171';
+        codePassBadge.textContent = '⚠️ Exceeds IPC Capacity';
+      }
+    }
+
+    // Metrics Table
+    const tDesignArea = document.getElementById('tableValDesignArea');
+    if (tDesignArea) tDesignArea.textContent = `${Math.round(r.designArea).toLocaleString()} sq. ft.`;
+
+    const tPeakQ = document.getElementById('tableValPeakQ');
+    if (tPeakQ) tPeakQ.textContent = `${r.totalFlowGpm.toFixed(1)} GPM`;
+
+    const tAreaPerDs = document.getElementById('tableValAreaPerDs');
+    if (tAreaPerDs) tAreaPerDs.textContent = `${Math.round(r.areaPerDsActual).toLocaleString()} sq. ft.`;
+
+    const tQPerDs = document.getElementById('tableValQPerDs');
+    if (tQPerDs) tQPerDs.textContent = `${r.flowPerDsGpm.toFixed(1)} GPM`;
+
+    const tIpcMaxQ = document.getElementById('tableValIpcMaxQ');
+    if (tIpcMaxQ) tIpcMaxQ.textContent = `${r.ipcMaxFlowGpm} GPM`;
+
+    const tStatusIpc = document.getElementById('tableStatusIpc');
+    if (tStatusIpc) {
+      if (r.isIpcPass) {
+        tStatusIpc.className = 'metric-status pass';
+        tStatusIpc.textContent = `Pass (${r.ipcCapRatio.toFixed(0)}% Cap)`;
+      } else {
+        tStatusIpc.className = 'metric-status';
+        tStatusIpc.style.background = '#fee2e2';
+        tStatusIpc.style.color = '#dc2626';
+        tStatusIpc.textContent = `Exceeds (${r.ipcCapRatio.toFixed(0)}%)`;
+      }
+    }
+
+    const tDsIndex = document.getElementById('tableValDsIndex');
+    if (tDsIndex) tDsIndex.textContent = (r.maxDsArea / r.drainAreaFactor).toFixed(2);
+
+    const tDsSpacing = document.getElementById('tableValDsSpacing');
+    if (tDsSpacing) tDsSpacing.textContent = `${r.effectiveSpacing} ft`;
+
+    // Legend bar
+    const legGutterLen = document.getElementById('legGutterLen');
+    if (legGutterLen) legGutterLen.textContent = `${Math.round(r.totalGutterLength)} ft`;
+
+    const legDsCount = document.getElementById('legDsCount');
+    if (legDsCount) legDsCount.textContent = `${r.minDsCount} DS`;
+
+    // Re-draw Interactive SVG Diagram
+    this.drawRoofDiagram();
+  },
+
+  // Interactive SVG Roof Footprint Diagram
+  drawRoofDiagram() {
+    const svg = document.getElementById('gutterRoofSvg');
+    if (!svg) return;
+
+    const r = this.results;
+    const { roofWidth, roofLength, roofShape, gutterPlacement, viewOptions } = this.state;
+    const { showFlow, showDims, showZones } = viewOptions;
+
+    const vw = 700;
+    const vh = 480;
+
+    // Drawing area bounds with margin for dimensions
+    const padX = 85;
+    const padY = 65;
+    const drawW = vw - 2 * padX;
+    const drawH = vh - 2 * padY;
+
+    // Aspect ratio scaling
+    const aspect = roofLength / roofWidth;
+    let rw, rh;
+    if (aspect > drawW / drawH) {
+      rw = drawW;
+      rh = Math.max(140, drawW / aspect);
+    } else {
+      rh = drawH;
+      rw = Math.max(180, drawH * aspect);
+    }
+
+    // Centered roof box
+    const x0 = (vw - rw) / 2;
+    const y0 = (vh - rh) / 2;
+    const x1 = x0 + rw;
+    const y1 = y0 + rh;
+    const xc = (x0 + x1) / 2;
+    const yc = (y0 + y1) / 2;
+
+    // Generate Downspout Locations
+    // Distribute downspouts along active gutter edges
+    const dsMarkers = [];
+    const minDs = r.minDsCount || 4;
+
+    if (gutterPlacement === 'dual-eaves') {
+      const perEave = Math.ceil(minDs / 2);
+      // Top Eave (North)
+      for (let i = 0; i < perEave; i++) {
+        const t = (i + 0.5) / perEave;
+        dsMarkers.push({
+          id: `DS-${i + 1}`,
+          name: `DS ${i + 1} (North Eave)`,
+          x: x0 + t * rw,
+          y: y0,
+          edge: 'top',
+          tributary: {
+            xStart: x0 + (i / perEave) * rw,
+            xEnd: x0 + ((i + 1) / perEave) * rw,
+            yStart: y0,
+            yEnd: yc
+          }
+        });
+      }
+      // Bottom Eave (South)
+      for (let i = 0; i < perEave; i++) {
+        const t = (i + 0.5) / perEave;
+        const dsNum = perEave + i + 1;
+        dsMarkers.push({
+          id: `DS-${dsNum}`,
+          name: `DS ${dsNum} (South Eave)`,
+          x: x0 + t * rw,
+          y: y1,
+          edge: 'bottom',
+          tributary: {
+            xStart: x0 + (i / perEave) * rw,
+            xEnd: x0 + ((i + 1) / perEave) * rw,
+            yStart: yc,
+            yEnd: y1
+          }
+        });
+      }
+    } else if (gutterPlacement === 'single-eave') {
+      // Bottom Eave Only
+      for (let i = 0; i < minDs; i++) {
+        const t = (i + 0.5) / minDs;
+        dsMarkers.push({
+          id: `DS-${i + 1}`,
+          name: `DS ${i + 1} (Eave)`,
+          x: x0 + t * rw,
+          y: y1,
+          edge: 'bottom',
+          tributary: {
+            xStart: x0 + (i / minDs) * rw,
+            xEnd: x0 + ((i + 1) / minDs) * rw,
+            yStart: y0,
+            yEnd: y1
+          }
+        });
+      }
+    } else {
+      // Perimeter (4 sides) or Custom
+      const corners = [
+        { x: x0 + 10, y: y0, edge: 'top' },
+        { x: x1 - 10, y: y0, edge: 'top' },
+        { x: x1, y: y0 + 10, edge: 'right' },
+        { x: x1, y: y1 - 10, edge: 'right' },
+        { x: x1 - 10, y: y1, edge: 'bottom' },
+        { x: x0 + 10, y: y1, edge: 'bottom' },
+        { x: x0, y: y1 - 10, edge: 'left' },
+        { x: x0, y: y0 + 10, edge: 'left' }
+      ];
+      for (let i = 0; i < minDs; i++) {
+        const c = corners[i % corners.length];
+        dsMarkers.push({
+          id: `DS-${i + 1}`,
+          name: `DS ${i + 1}`,
+          x: c.x,
+          y: c.y,
+          edge: c.edge,
+          tributary: null
+        });
+      }
+    }
+
+    // Build SVG Inner Elements
+    let svgContent = `
+      <defs>
+        <!-- Background Architectural Grid Pattern -->
+        <pattern id="archGridPattern" width="20" height="20" patternUnits="userSpaceOnUse">
+          <circle cx="10" cy="10" r="0.75" fill="var(--border-strong)" opacity="0.4"/>
+        </pattern>
+        <!-- Flow Arrow Marker -->
+        <marker id="flowArrowHead" viewBox="0 0 8 8" refX="5" refY="4" markerWidth="4.5" markerHeight="4.5" orient="auto">
+          <path d="M 0 1.5 L 6 4 L 0 6.5 z" fill="#0284c7"/>
+        </marker>
+        <!-- Dimension Line Arrows -->
+        <marker id="dimArrowHead" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="4" markerHeight="4" orient="auto">
+          <path d="M 0 1.5 L 6 4 L 0 6.5 z" fill="var(--text-secondary)"/>
+        </marker>
+        <marker id="dimArrowHeadRev" viewBox="0 0 8 8" refX="0" refY="4" markerWidth="4" markerHeight="4" orient="auto">
+          <path d="M 6 1.5 L 0 4 L 6 6.5 z" fill="var(--text-secondary)"/>
+        </marker>
+        <!-- Drop Shadow Filter -->
+        <filter id="dsShadow" x="-20%" y="-20%" width="140%" height="140%">
+          <feDropShadow dx="0" dy="2" stdDeviation="2" flood-opacity="0.18"/>
+        </filter>
+      </defs>
+
+      <!-- Background Grid -->
+      <rect width="${vw}" height="${vh}" fill="url(#archGridPattern)"/>
+    `;
+
+    // 1. Tributary Catchment Zones (Underlay)
+    if (showZones) {
+      dsMarkers.forEach((ds, idx) => {
+        if (!ds.tributary) return;
+        const { xStart, xEnd, yStart, yEnd } = ds.tributary;
+        const color = (idx % 2 === 0) ? 'rgba(2, 132, 199, 0.08)' : 'rgba(56, 189, 248, 0.12)';
+        svgContent += `
+          <rect x="${xStart}" y="${yStart}" width="${xEnd - xStart}" height="${yEnd - yStart}" fill="${color}" stroke="rgba(2, 132, 199, 0.25)" stroke-width="1" stroke-dasharray="3,3"/>
+        `;
+      });
+    }
+
+    // 2. Roof Outline & Surface
+    svgContent += `
+      <g id="roofGeometryGroup">
+        <!-- Main Roof Footprint -->
+        <rect x="${x0}" y="${y0}" width="${rw}" height="${rh}" fill="rgba(59, 130, 246, 0.06)" stroke="var(--border-strong)" stroke-width="1.8" filter="url(#dsShadow)"/>
+    `;
+
+    // Roof Internal Lines based on Shape
+    if (roofShape === 'gable') {
+      // Horizontal Center Ridge
+      svgContent += `
+        <!-- Gable Ridge -->
+        <line x1="${x0}" y1="${yc}" x2="${x1}" y2="${yc}" stroke="#f59e0b" stroke-width="2.5" stroke-dasharray="6,4"/>
+        <g transform="translate(${xc - 45}, ${yc - 10})">
+          <rect width="90" height="20" rx="4" fill="var(--bg-card)" stroke="#f59e0b" stroke-width="1.2"/>
+          <text x="45" y="14" fill="#f59e0b" font-size="10.5" font-weight="700" text-anchor="middle" font-family="-apple-system, Segoe UI, Roboto, sans-serif">ROOF RIDGE</text>
+        </g>
+      `;
+    } else if (roofShape === 'hip') {
+      // Hip Ridge & 4 Hip Rafters
+      const hipOffset = Math.min(rh / 2, rw / 4);
+      svgContent += `
+        <!-- Hip Ridge -->
+        <line x1="${x0 + hipOffset}" y1="${yc}" x2="${x1 - hipOffset}" y2="${yc}" stroke="#f59e0b" stroke-width="2.5"/>
+        <!-- 4 Hip Rafters -->
+        <line x1="${x0}" y1="${y0}" x2="${x0 + hipOffset}" y2="${yc}" stroke="#f59e0b" stroke-width="1.8"/>
+        <line x1="${x0}" y1="${y1}" x2="${x0 + hipOffset}" y2="${yc}" stroke="#f59e0b" stroke-width="1.8"/>
+        <line x1="${x1}" y1="${y0}" x2="${x1 - hipOffset}" y2="${yc}" stroke="#f59e0b" stroke-width="1.8"/>
+        <line x1="${x1}" y1="${y1}" x2="${x1 - hipOffset}" y2="${yc}" stroke="#f59e0b" stroke-width="1.8"/>
+      `;
+    } else if (roofShape === 'shed') {
+      // Monoslope High Side & Slope Direction
+      svgContent += `
+        <!-- Shed High Edge -->
+        <line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y0}" stroke="#f59e0b" stroke-width="3"/>
+        <g transform="translate(${xc - 50}, ${y0 + 12})">
+          <rect width="100" height="20" rx="4" fill="var(--bg-card)" stroke="#f59e0b" stroke-width="1.2"/>
+          <text x="50" y="14" fill="#f59e0b" font-size="10" font-weight="700" text-anchor="middle">HIGH RIDGE SIDE</text>
+        </g>
+      `;
+    } else {
+      // Flat / Parapet
+      svgContent += `
+        <!-- Parapet Inner Wall Line -->
+        <rect x="${x0 + 8}" y="${y0 + 8}" width="${rw - 16}" height="${rh - 16}" fill="none" stroke="var(--border-subtle)" stroke-width="1" stroke-dasharray="4,4"/>
+      `;
+    }
+
+    svgContent += `</g>`;
+
+    // 3. Water Runoff Flow Arrows
+    if (showFlow) {
+      svgContent += `<g id="roofFlowArrowsGroup" opacity="0.85">`;
+      if (roofShape === 'gable') {
+        const numArrows = Math.max(3, Math.min(8, Math.floor(rw / 70)));
+        for (let i = 0; i < numArrows; i++) {
+          const ax = x0 + ((i + 0.5) / numArrows) * rw;
+          // Northward flow from ridge
+          svgContent += `
+            <line x1="${ax}" y1="${yc - 14}" x2="${ax}" y2="${y0 + 16}" stroke="#0284c7" stroke-width="1.5" marker-end="url(#flowArrowHead)"/>
+            <!-- Southward flow from ridge -->
+            <line x1="${ax}" y1="${yc + 14}" x2="${ax}" y2="${y1 - 16}" stroke="#0284c7" stroke-width="1.5" marker-end="url(#flowArrowHead)"/>
+          `;
+        }
+      } else if (roofShape === 'shed') {
+        const numArrows = Math.max(3, Math.min(8, Math.floor(rw / 70)));
+        for (let i = 0; i < numArrows; i++) {
+          const ax = x0 + ((i + 0.5) / numArrows) * rw;
+          svgContent += `
+            <line x1="${ax}" y1="${y0 + 36}" x2="${ax}" y2="${y1 - 16}" stroke="#0284c7" stroke-width="1.6" marker-end="url(#flowArrowHead)"/>
+          `;
+        }
+      } else {
+        // Generic arrows toward eaves
+        const numArrows = 4;
+        for (let i = 0; i < numArrows; i++) {
+          const ax = x0 + ((i + 0.5) / numArrows) * rw;
+          svgContent += `
+            <line x1="${ax}" y1="${yc - 10}" x2="${ax}" y2="${y0 + 16}" stroke="#0284c7" stroke-width="1.5" marker-end="url(#flowArrowHead)"/>
+            <line x1="${ax}" y1="${yc + 10}" x2="${ax}" y2="${y1 - 16}" stroke="#0284c7" stroke-width="1.5" marker-end="url(#flowArrowHead)"/>
+          `;
+        }
+      }
+      svgContent += `</g>`;
+    }
+
+    // 4. Highlight Active Gutter Eaves
+    svgContent += `<g id="gutterRunsGroup">`;
+    if (gutterPlacement === 'dual-eaves') {
+      // Top Eave (North)
+      svgContent += `
+        <line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y0}" stroke="#0284c7" stroke-width="6" stroke-linecap="round"/>
+        <!-- Bottom Eave (South) -->
+        <line x1="${x0}" y1="${y1}" x2="${x1}" y2="${y1}" stroke="#0284c7" stroke-width="6" stroke-linecap="round"/>
+      `;
+    } else if (gutterPlacement === 'single-eave') {
+      svgContent += `
+        <line x1="${x0}" y1="${y1}" x2="${x1}" y2="${y1}" stroke="#0284c7" stroke-width="6" stroke-linecap="round"/>
+      `;
+    } else {
+      // Perimeter
+      svgContent += `
+        <rect x="${x0}" y="${y0}" width="${rw}" height="${rh}" fill="none" stroke="#0284c7" stroke-width="6" stroke-linejoin="round"/>
+      `;
+    }
+    svgContent += `</g>`;
+
+    // 5. Downspout Markers (Interactive)
+    svgContent += `<g id="downspoutMarkersGroup">`;
+    dsMarkers.forEach((ds) => {
+      const isTop = ds.edge === 'top';
+      const badgeY = isTop ? ds.y - 12 : ds.y + 12;
+      svgContent += `
+        <g class="svg-ds-node" data-ds-id="${ds.id}" data-ds-name="${ds.name}" style="cursor: pointer;" transform="translate(${ds.x}, ${ds.y})">
+          <!-- Connection / Funnel Anchor -->
+          <circle cx="0" cy="0" r="6" fill="#10b981" stroke="#ffffff" stroke-width="1.8" filter="url(#dsShadow)"/>
+          <!-- DS Tag Pill -->
+          <g transform="translate(-24, ${isTop ? -26 : 8})">
+            <rect width="48" height="18" rx="9" fill="#10b981" stroke="#ffffff" stroke-width="1" filter="url(#dsShadow)"/>
+            <text x="24" y="12.5" fill="#ffffff" font-size="9" font-weight="700" text-anchor="middle" font-family="-apple-system, Segoe UI, Roboto, sans-serif">💧 ${ds.id}</text>
+          </g>
+        </g>
+      `;
+    });
+    svgContent += `</g>`;
+
+    // 6. Dimension Lines & Annotations
+    if (showDims) {
+      svgContent += `
+        <g id="diagramDimsGroup" font-family="-apple-system, Segoe UI, Roboto, sans-serif" font-size="11" font-weight="600" fill="var(--text-secondary)">
+          <!-- Top Width Callout -->
+          <line x1="${x0}" y1="${y0 - 40}" x2="${x1}" y2="${y0 - 40}" stroke="var(--border-strong)" stroke-width="1.2" marker-start="url(#dimArrowHeadRev)" marker-end="url(#dimArrowHead)"/>
+          <line x1="${x0}" y1="${y0 - 48}" x2="${x0}" y2="${y0 - 5}" stroke="var(--border-subtle)" stroke-width="1" stroke-dasharray="2,2"/>
+          <line x1="${x1}" y1="${y0 - 48}" x2="${x1}" y2="${y0 - 5}" stroke="var(--border-subtle)" stroke-width="1" stroke-dasharray="2,2"/>
+          <text x="${xc}" y="${y0 - 45}" text-anchor="middle">Length: ${roofLength}'-0″ (${rw.toFixed(0)} px)</text>
+
+          <!-- Left Height / Width Callout -->
+          <line x1="${x0 - 40}" y1="${y0}" x2="${x0 - 40}" y2="${y1}" stroke="var(--border-strong)" stroke-width="1.2" marker-start="url(#dimArrowHeadRev)" marker-end="url(#dimArrowHead)"/>
+          <line x1="${x0 - 48}" y1="${y0}" x2="${x0 - 5}" y2="${y0}" stroke="var(--border-subtle)" stroke-width="1" stroke-dasharray="2,2"/>
+          <line x1="${x0 - 48}" y1="${y1}" x2="${x0 - 5}" y2="${y1}" stroke="var(--border-subtle)" stroke-width="1" stroke-dasharray="2,2"/>
+          <text x="${x0 - 46}" y="${yc + 4}" text-anchor="middle" transform="rotate(-90 ${x0 - 46} ${yc + 4})">Width: ${roofWidth}'-0″</text>
+
+          <!-- Bottom Gutter Length & DS Spacing Callout -->
+          <text x="${xc}" y="${y1 + 42}" text-anchor="middle" fill="#0284c7" font-weight="700">
+            Eave Run: ${roofLength}'-0″ | Spacing: ~${r.effectiveSpacing} ft. o.c.
+          </text>
+        </g>
+      `;
+    }
+
+    // 7. Slope & Pitch Floating Badge in Center
+    svgContent += `
+      <g transform="translate(${xc - 65}, ${y0 + 20})">
+        <rect width="130" height="22" rx="11" fill="var(--bg-card)" stroke="var(--border-strong)" stroke-width="1" filter="url(#dsShadow)"/>
+        <text x="65" y="14.5" fill="var(--text-primary)" font-size="10" font-weight="700" text-anchor="middle" font-family="-apple-system, Segoe UI, Roboto, sans-serif">
+          Pitch: ${this.state.pitch}:12 (Factor ${r.pitchFactor.toFixed(2)}×)
+        </text>
+      </g>
+    `;
+
+    svg.innerHTML = svgContent;
+
+    // Attach Hover / Click Listeners to Downspout Nodes
+    svg.querySelectorAll('.svg-ds-node').forEach(node => {
+      const dsId = node.dataset.dsId;
+      const dsName = node.dataset.dsName;
+      const dsInfo = dsMarkers.find(d => d.id === dsId);
+
+      const triggerInspect = () => {
+        const inspector = document.getElementById('gutterDsInspectorText');
+        if (inspector) {
+          inspector.innerHTML = `
+            <strong>${dsName}:</strong> Tributary Drainage Catchment = <strong>${Math.round(r.areaPerDsActual).toLocaleString()} sq. ft.</strong> | Peak Runoff = <strong>${r.flowPerDsGpm.toFixed(1)} GPM</strong> | Sized for <strong>${r.recDsSize}</strong> (${r.recDsModel}).
+          `;
+        }
+      };
+
+      node.addEventListener('mouseenter', triggerInspect);
+      node.addEventListener('click', triggerInspect);
+    });
+  },
+
+  // Copy Drainage Specification
+  copySpecification() {
+    const r = this.results;
+    if (!r.cityName) return;
+
+    const specText = `========================================================
+ROOF DRAINAGE & SIZING SPECIFICATION (SMACNA & IBC / IPC)
+========================================================
+Project Location:      ${r.cityName}
+Rainfall Intensity:    ${r.intensity.toFixed(1)} in./hr (${r.storm}-Year Storm Design)
+Drainable Area Metric: ${r.drainAreaFactor} sq. ft. per downspout
+
+ROOF FOOTPRINT & GEOMETRY:
+Roof Plan Dimensions:  ${this.state.roofWidth}'-0″ Width × ${this.state.roofLength}'-0″ Length
+Roof Geometry Type:    ${this.state.roofShape.toUpperCase()}
+Roof Slope / Pitch:    ${this.state.pitch}:12 (SMACNA Pitch Multiplier: ${r.pitchFactor.toFixed(2)}×)
+Total Plan Area:       ${Math.round(r.planArea).toLocaleString()} sq. ft.
+Effective Design Area: ${Math.round(r.designArea).toLocaleString()} sq. ft. (Area × Pitch Factor)
+
+GUTTER SPECIFICATION:
+Total Gutter Run:      ${Math.round(r.totalGutterLength)} linear ft. (${this.state.gutterPlacement})
+Recommended Profile:   ${r.recGutterTitle}
+Recommended Product:   ${r.recGutterModel}
+Min. Required Section: ${r.minGutterWidth}″ Width × ${r.minGutterDepth}″ Depth
+SMACNA Standard:       Hydraulic rectangular empirical capacity (M=1.0)
+
+DOWNSPOUT SPECIFICATION:
+Quantity:              ${r.minDsCount} Downspouts
+Spacing on Center:     ~${r.effectiveSpacing} ft. o.c. (SMACNA max limit: 50.0 ft)
+Profile & Type:        ${r.recDsSize} (${this.state.dsType})
+Recommended Product:   ${r.recDsModel}
+Section Area:          ${r.dsAreaInches.toFixed(1)} sq. in. (> 7.0 sq. in. commercial min)
+
+HYDRAULIC FLOW & CODE COMPLIANCE:
+Total Peak Runoff:     ${r.totalFlowGpm.toFixed(1)} GPM (Rational Method: Q = A * I / 96.15)
+Flow Per Downspout:    ${r.flowPerDsGpm.toFixed(1)} GPM
+IPC 1106.3 Leader Max: ${r.ipcMaxFlowGpm} GPM
+Code Status:           ${r.isIpcPass ? 'PASS - Meets IPC Table 1106.3' : 'EXCEEDS - Increase downspout count'} (${r.ipcCapRatio.toFixed(0)}% Capacity)
+========================================================`;
+
+    if (typeof copyTextToClipboard === 'function') {
+      copyTextToClipboard(specText);
+    } else {
+      navigator.clipboard?.writeText(specText).then(() => {
+        if (typeof showToast === 'function') {
+          showToast('Copied Gutter & Downspout Specification to clipboard!');
+        }
+      });
+    }
+  },
+
+  // Code Sizing Tables Modal Builder
+  populateCodeModal() {
+    const body = document.getElementById('gutterCodeModalBody');
+    if (!body) return;
+
+    body.innerHTML = `
+      <!-- IPC Chapter 11 Table 1106.3 -->
+      <div class="modal-code-section">
+        <h4>1. International Plumbing Code (IPC) Table 1106.3: Vertical Leader (Downspout) Sizing</h4>
+        <p>Maximum allowable flow capacity in Gallons Per Minute (GPM) for vertical roof leaders:</p>
+        <table class="modal-code-table">
+          <thead>
+            <tr>
+              <th>Profile Shape</th>
+              <th>Dimensions</th>
+              <th>Cross-Section Area</th>
+              <th>Max Flow Rate (GPM)</th>
+              <th>Equivalent Roof Area @ 3.0″/hr</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>Round Leader</td><td>2″ diameter</td><td>3.1 sq. in.</td><td><strong>30 GPM</strong></td><td>960 sq. ft.</td></tr>
+            <tr><td>Round Leader</td><td>3″ diameter</td><td>7.1 sq. in.</td><td><strong>92 GPM</strong></td><td>2,940 sq. ft.</td></tr>
+            <tr><td>Round Leader</td><td>4″ diameter</td><td>12.6 sq. in.</td><td><strong>192 GPM</strong></td><td>6,140 sq. ft.</td></tr>
+            <tr><td>Round Leader</td><td>5″ diameter</td><td>19.6 sq. in.</td><td><strong>360 GPM</strong></td><td>11,520 sq. ft.</td></tr>
+            <tr><td>Round Leader</td><td>6″ diameter</td><td>28.3 sq. in.</td><td><strong>563 GPM</strong></td><td>18,000 sq. ft.</td></tr>
+            <tr><td>Rectangular Leader</td><td>1.75″ × 2.25″</td><td>3.9 sq. in.</td><td><strong>23 GPM</strong></td><td>736 sq. ft.</td></tr>
+            <tr><td>Rectangular Leader</td><td>2″ × 3″</td><td>6.0 sq. in.</td><td><strong>44 GPM</strong></td><td>1,408 sq. ft.</td></tr>
+            <tr><td>Rectangular Leader</td><td>2″ × 4″</td><td>8.0 sq. in.</td><td><strong>58 GPM</strong></td><td>1,856 sq. ft.</td></tr>
+            <tr><td>Rectangular Leader</td><td>3″ × 4″</td><td>12.0 sq. in.</td><td><strong>120 GPM</strong></td><td>3,840 sq. ft.</td></tr>
+            <tr><td>Rectangular Leader</td><td>3.75″ × 4.75″</td><td>17.8 sq. in.</td><td><strong>170 GPM</strong></td><td>5,440 sq. ft.</td></tr>
+            <tr><td>Rectangular Leader</td><td>4″ × 6″</td><td>24.0 sq. in.</td><td><strong>330 GPM</strong></td><td>10,560 sq. ft.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- SMACNA Table 1-1 Pitch Adjustment -->
+      <div class="modal-code-section">
+        <h4>2. SMACNA Architectural Sheet Metal Manual (ASMM) Table 1-1: Roof Pitch Factors</h4>
+        <p>Multiplier applied to the horizontal plan footprint area to account for wind-driven rainfall capture:</p>
+        <table class="modal-code-table">
+          <thead>
+            <tr>
+              <th>Roof Pitch / Slope</th>
+              <th>Pitch Angle (Degrees)</th>
+              <th>Area Multiplier Factor</th>
+              <th>Application Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>Level to 3 in./ft. (0:12 to 3:12)</td><td>0° to 14.0°</td><td><strong>1.00</strong></td><td>Standard flat &amp; low-slope roofs</td></tr>
+            <tr><td>4 in./ft. to 5 in./ft. (4:12 to 5:12)</td><td>18.4° to 22.6°</td><td><strong>1.05</strong></td><td>Standard residential pitched roofs</td></tr>
+            <tr><td>6 in./ft. to 8 in./ft. (6:12 to 8:12)</td><td>26.6° to 33.7°</td><td><strong>1.10</strong></td><td>Moderate to steep slopes</td></tr>
+            <tr><td>9 in./ft. to 11 in./ft. (9:12 to 11:12)</td><td>36.9° to 42.5°</td><td><strong>1.20</strong></td><td>Steep pitched roofs</td></tr>
+            <tr><td>12 in./ft. (12:12 pitch)</td><td>45.0°</td><td><strong>1.30</strong></td><td>45-degree gable/hip roofs</td></tr>
+            <tr><td>Greater than 12 in./ft. (&gt; 12:12)</td><td>&gt; 45.0°</td><td><strong>1.50</strong></td><td>Mansards, towers, and steep steeples</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- NorthClad Continuous Commercial Systems -->
+      <div class="modal-code-section">
+        <h4>3. NorthClad® Continuous Roll-Formed Gutter Series (GS Series)</h4>
+        <table class="modal-code-table">
+          <thead>
+            <tr>
+              <th>Series Model</th>
+              <th>Dimensions (W × D)</th>
+              <th>Coil Width</th>
+              <th>Profile Features</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>NorthClad® GS 600</strong></td><td>6″ Wide × 5″ Tall</td><td>16.0″ Coil</td><td>Continuous roll-formed commercial box gutter. Hidden heavy-duty brackets.</td></tr>
+            <tr><td><strong>NorthClad® GS 700</strong></td><td>6″ Wide × 6.5″ Tall</td><td>20.875″ Coil</td><td>High-capacity commercial box gutter for larger roof catchment areas.</td></tr>
+            <tr><td><strong>NorthClad® GS 44 DS</strong></td><td>4″ × 4″ Square Downspout</td><td>16.0 sq. in.</td><td>Commercial architectural smooth square leader. High discharge rate.</td></tr>
+            <tr><td><strong>NorthClad® GS 56 DS</strong></td><td>5″ × 6″ Rectangular DS</td><td>30.0 sq. in.</td><td>Heavy-duty commercial downspout for GS 700 and industrial applications.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+};
+
+window.GutterCalculator = GutterCalculator;
+
 

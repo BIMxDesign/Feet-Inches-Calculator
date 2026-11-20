@@ -1,9 +1,9 @@
-const CACHE_NAME = 'wincalc-architect-v49';
+const CACHE_NAME = 'wincalc-architect-v50';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
-  './style.css?v=49',
-  './app.js?v=49',
+  './style.css?v=50',
+  './app.js?v=50',
   './manifest.json',
   './favicon.svg',
   './icon-192.png',
