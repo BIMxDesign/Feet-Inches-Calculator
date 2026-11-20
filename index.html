@@ -16,7 +16,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
 
   <!-- Windows 11 Fluent Stylesheet -->
-  <link rel="stylesheet" href="style.css?v=47">
+  <link rel="stylesheet" href="style.css?v=49">
 </head>
 <body data-theme="light">
 
@@ -322,7 +322,10 @@
             <div id="archExpression" class="expression-line">0′ 0″</div>
             <div class="arch-main-result-row">
               <div id="archDisplay" class="primary-display arch-primary">0′ 0″</div>
-              <span id="archExactBadge" class="accuracy-badge exact">EXACT</span>
+              <span id="archExactBadge" class="accuracy-badge exact" title="Click to cycle fraction precision">
+                <span class="badge-sub-label">ROUND</span>
+                <span class="badge-main-val">EXACT</span>
+              </span>
             </div>
 
             <!-- Simultaneous Architect Conversion Strip (Line 1: Imperial, Line 2: Metric) -->
@@ -383,12 +386,13 @@
                   <option value="50">1 : 50 Metric</option>
                   <option value="100">1 : 100 Metric</option>
                   <option value="200">1 : 200 Metric</option>
+                  <option value="__custom__">➕ Add Custom Scale...</option>
                 </select>
               </div>
 
               <div class="arch-tools-right">
                 <div class="scale-result-wrap">
-                  <span class="scale-paper-label">Plan Paper Dim:</span>
+                  <span class="scale-paper-label">Paper Dim:</span>
                   <span id="archPaperDim" class="scale-paper-val">0″</span>
                 </div>
                 <button type="button" id="toggleTapeBtn" class="btn-pill-subtle active" title="Show/Hide Steel Tape Measure">
@@ -1692,6 +1696,6 @@
   <div id="toastNotification" class="win-toast" role="status" aria-live="polite"></div>
 
   <!-- Application Script -->
-  <script src="app.js?v=47"></script>
+  <script src="app.js?v=49"></script>
 </body>
 </html>

@@ -166,27 +166,40 @@ const MathEngine = {
     const trimmed = str.trim().toLowerCase();
     if (!trimmed) return 0;
 
+    const isNegative = trimmed.startsWith('-');
+    const cleanStr = isNegative ? trimmed.slice(1).trim() : trimmed;
+
     // Metric conversions
-    const mmMatch = trimmed.match(/^([0-9.]+)\s*mm$/);
-    if (mmMatch) return parseFloat(mmMatch[1]) / 25.4;
+    const mmMatch = cleanStr.match(/^([0-9.]+)\s*mm$/);
+    if (mmMatch) {
+      const val = parseFloat(mmMatch[1]) / 25.4;
+      return isNegative ? -val : val;
+    }
 
-    const cmMatch = trimmed.match(/^([0-9.]+)\s*cm$/);
-    if (cmMatch) return parseFloat(cmMatch[1]) / 2.54;
+    const cmMatch = cleanStr.match(/^([0-9.]+)\s*cm$/);
+    if (cmMatch) {
+      const val = parseFloat(cmMatch[1]) / 2.54;
+      return isNegative ? -val : val;
+    }
 
-    const mMatch = trimmed.match(/^([0-9.]+)\s*m$/);
-    if (mMatch) return (parseFloat(mMatch[1]) * 1000) / 25.4;
+    const mMatch = cleanStr.match(/^([0-9.]+)\s*m$/);
+    if (mMatch) {
+      const val = (parseFloat(mMatch[1]) * 1000) / 25.4;
+      return isNegative ? -val : val;
+    }
 
-    // Hyphenated carpenter: "12-4-3/8"
-    const dashMatch = trimmed.match(/^(\d+)[\s-]+(\d+)[\s-]+(\d+)\/(\d+)["'']?$/);
+    // Hyphenated carpenter: "12-4-3/8" or "12-4 3/8"
+    const dashMatch = cleanStr.match(/^(\d+)[\s-]+(\d+)[\s-]+(\d+)\/(\d+)["'']?$/);
     if (dashMatch) {
       const ft = parseInt(dashMatch[1], 10);
       const inc = parseInt(dashMatch[2], 10);
       const frac = parseInt(dashMatch[3], 10) / parseInt(dashMatch[4], 10);
-      return ft * 12 + inc + frac;
+      const val = ft * 12 + inc + frac;
+      return isNegative ? -val : val;
     }
 
     let totalInches = 0;
-    let s = trimmed.replace(/"/g, ' in ').replace(/'/g, ' ft ').replace(/′/g, ' ft ').replace(/″/g, ' in ');
+    let s = cleanStr.replace(/"/g, ' in ').replace(/'/g, ' ft ').replace(/′/g, ' ft ').replace(/″/g, ' in ');
 
     const ftMatch = s.match(/([0-9.]+)\s*(?:ft|feet|foot)/);
     if (ftMatch) {
@@ -208,11 +221,11 @@ const MathEngine = {
       totalInches += parseFloat(inMatch[1]);
     }
 
-    if (totalInches === 0 && !isNaN(parseFloat(trimmed))) {
-      return parseFloat(trimmed);
+    if (totalInches === 0 && !isNaN(parseFloat(cleanStr))) {
+      totalInches = parseFloat(cleanStr);
     }
 
-    return totalInches;
+    return isNegative ? -totalInches : totalInches;
   }
 };
 
@@ -776,8 +789,37 @@ const FeetInchesCalc = {
     this.canvasEl = document.getElementById('archTapeCanvas');
 
     if (this.scaleSelectEl) {
+      // Load saved custom scales
+      try {
+        const savedCustom = JSON.parse(localStorage.getItem('wincalc_custom_scales') || '[]');
+        const customOpt = this.scaleSelectEl.querySelector('option[value="__custom__"]');
+        savedCustom.forEach(item => {
+          if (!Array.from(this.scaleSelectEl.options).some(o => Math.abs(parseFloat(o.value) - item.factor) < 0.001)) {
+            const opt = document.createElement('option');
+            opt.value = String(item.factor);
+            opt.textContent = item.label;
+            if (customOpt) {
+              this.scaleSelectEl.insertBefore(opt, customOpt);
+            } else {
+              this.scaleSelectEl.appendChild(opt);
+            }
+          }
+        });
+      } catch (err) {}
+
+      if (AppState.arch.scale) {
+        this.scaleSelectEl.value = String(AppState.arch.scale);
+      }
+
       this.scaleSelectEl.addEventListener('change', (e) => {
+        if (e.target.value === '__custom__') {
+          this.promptCustomScale();
+          return;
+        }
         AppState.arch.scale = parseFloat(e.target.value);
+        try {
+          localStorage.setItem('wincalc_arch_scale', String(AppState.arch.scale));
+        } catch (err) {}
         this.updateArchitectDisplay();
       });
     }
@@ -805,12 +847,18 @@ const FeetInchesCalc = {
     }
 
     const toggleTapeBtn = document.getElementById('toggleTapeBtn');
+    const card = document.getElementById('archTapeCard');
+    if (this.tapeWidgetEl && card) {
+      const isVisible = this.tapeWidgetEl.style.display !== 'none';
+      card.classList.toggle('has-tape-open', isVisible);
+    }
     if (toggleTapeBtn) {
       toggleTapeBtn.addEventListener('click', () => {
         if (this.tapeWidgetEl) {
           const isHidden = this.tapeWidgetEl.style.display === 'none';
           this.tapeWidgetEl.style.display = isHidden ? 'block' : 'none';
           toggleTapeBtn.classList.toggle('active', isHidden);
+          if (card) card.classList.toggle('has-tape-open', isHidden);
           if (isHidden) this.renderTape();
         }
       });
@@ -819,11 +867,123 @@ const FeetInchesCalc = {
     if (this.exactBadgeEl) {
       this.exactBadgeEl.addEventListener('click', (e) => {
         e.stopPropagation();
-        this.toggleExactMode();
+        this.cyclePrecision();
       });
     }
 
     this.updateArchitectDisplay();
+  },
+
+  promptCustomScale() {
+    const input = prompt(
+      'Enter custom drawing scale:\n• Ratio (e.g. 1:20, 1:25, 1:75, 1:125, 1:500)\n• Architectural (e.g. 1/16" = 1\'-0", 3/32" = 1\'-0")\n• Or scale reduction factor (e.g. 25, 75, 192):',
+      '1:25'
+    );
+
+    if (!input || !input.trim()) {
+      this.scaleSelectEl.value = String(AppState.arch.scale || 48);
+      return;
+    }
+
+    const trimmed = input.trim();
+    let factor = 0;
+    let label = '';
+
+    const ratioMatch = trimmed.match(/^1\s*[:/]\s*([0-9.]+)$/);
+    const archMatch = trimmed.match(/^(\d+)\/(\d+)["'']?\s*=\s*1(?:'|-0"|'-0")?/i);
+    const numMatch = trimmed.match(/^([0-9.]+)$/);
+
+    if (ratioMatch) {
+      factor = parseFloat(ratioMatch[1]);
+      label = `1 : ${factor} Custom`;
+    } else if (archMatch) {
+      const num = parseInt(archMatch[1], 10);
+      const den = parseInt(archMatch[2], 10);
+      factor = 12 / (num / den);
+      label = `${num}/${den}″ = 1′-0″ (1 : ${Math.round(factor)})`;
+    } else if (numMatch && parseFloat(numMatch[1]) > 0) {
+      factor = parseFloat(numMatch[1]);
+      label = `Custom (1 : ${factor})`;
+    } else {
+      alert('Invalid scale format. Please enter a ratio like 1:25 or fraction like 1/16" = 1\'-0".');
+      this.scaleSelectEl.value = String(AppState.arch.scale || 48);
+      return;
+    }
+
+    let opt = Array.from(this.scaleSelectEl.options).find(o => Math.abs(parseFloat(o.value) - factor) < 0.001);
+    if (!opt) {
+      opt = document.createElement('option');
+      opt.value = String(factor);
+      opt.textContent = label;
+      const customOpt = this.scaleSelectEl.querySelector('option[value="__custom__"]');
+      if (customOpt) {
+        this.scaleSelectEl.insertBefore(opt, customOpt);
+      } else {
+        this.scaleSelectEl.appendChild(opt);
+      }
+
+      try {
+        const saved = JSON.parse(localStorage.getItem('wincalc_custom_scales') || '[]');
+        saved.push({ factor, label });
+        localStorage.setItem('wincalc_custom_scales', JSON.stringify(saved));
+      } catch (err) {}
+    }
+
+    this.scaleSelectEl.value = String(factor);
+    AppState.arch.scale = factor;
+    try {
+      localStorage.setItem('wincalc_arch_scale', String(factor));
+    } catch (err) {}
+
+    this.updateArchitectDisplay();
+    showToast(`Custom scale applied: ${label}`);
+  },
+
+  cyclePrecision() {
+    const steps = [
+      { mode: 'exact', prec: 64, label: 'EXACT' },
+      { mode: 'rounded', prec: 2, label: '1/2″' },
+      { mode: 'rounded', prec: 4, label: '1/4″' },
+      { mode: 'rounded', prec: 8, label: '1/8″' },
+      { mode: 'rounded', prec: 16, label: '1/16″' },
+      { mode: 'rounded', prec: 32, label: '1/32″' },
+      { mode: 'rounded', prec: 64, label: '1/64″' }
+    ];
+
+    let currentIdx = 0;
+    if (this.precisionMode === 'exact') {
+      currentIdx = 0;
+    } else {
+      const p = AppState.precision || 16;
+      const found = steps.findIndex(s => s.mode === 'rounded' && s.prec === p);
+      currentIdx = found !== -1 ? found : 4;
+    }
+
+    const nextIdx = (currentIdx + 1) % steps.length;
+    const next = steps[nextIdx];
+
+    this.precisionMode = next.mode;
+    AppState.arch.precisionMode = next.mode;
+    AppState.precision = next.prec;
+
+    try {
+      localStorage.setItem('wincalc_arch_precision_mode', this.precisionMode);
+      localStorage.setItem('wincalc_precision', String(AppState.precision));
+    } catch (e) {}
+
+    const precisionSetting = document.getElementById('settingPrecision');
+    if (precisionSetting) {
+      precisionSetting.value = String(AppState.precision);
+    }
+
+    SoundEngine.playClick();
+    this.updateArchitectDisplay();
+
+    if (next.mode === 'exact') {
+      showToast('Precision: EXACT dimension');
+    } else {
+      showToast(`Precision: Round to ${next.label}`);
+    }
   },
 
   updateStudLegend() {
@@ -846,22 +1006,7 @@ const FeetInchesCalc = {
   },
 
   toggleExactMode() {
-    this.precisionMode = (this.precisionMode === 'exact') ? 'rounded' : 'exact';
-    AppState.arch.precisionMode = this.precisionMode;
-    try {
-      localStorage.setItem('wincalc_arch_precision_mode', this.precisionMode);
-    } catch (e) {}
-
-    SoundEngine.playClick();
-    this.updateArchitectDisplay();
-
-    const pVal = AppState.precision || 16;
-    const precisionStr = pVal === 1 ? '1″' : `1/${pVal}″`;
-    if (this.precisionMode === 'exact') {
-      showToast('Switched to EXACT dimension');
-    } else {
-      showToast(`Switched to ROUNDED TO ${precisionStr}`);
-    }
+    this.cyclePrecision();
   },
 
   handleKey(key) {
@@ -971,12 +1116,19 @@ const FeetInchesCalc = {
 
   handleQuickFraction(fractionVal) {
     SoundEngine.playClick();
+
+    // If an operation was just completed with '=', clear and start fresh on new input
+    if (AppState.arch.expression && AppState.arch.expression.endsWith('=')) {
+      AppState.arch.expression = '';
+      AppState.arch.currentInputToken = '';
+      AppState.arch.totalInches = 0;
+    }
+
     // Add fraction to current whole inches
     const currentTotal = AppState.arch.totalInches;
     const whole = Math.floor(currentTotal);
     AppState.arch.totalInches = whole + fractionVal;
-    const fit = MathEngine.toFeetInchesFraction(AppState.arch.totalInches, AppState.precision);
-    AppState.arch.currentInputToken = MathEngine.formatFeetInches(fit);
+    AppState.arch.currentInputToken = MathEngine.formatFeetInchesExact(AppState.arch.totalInches);
     this.updateArchitectDisplay();
   },
 
@@ -987,8 +1139,8 @@ const FeetInchesCalc = {
       AppState.arch.accumulator = AppState.arch.totalInches;
     }
 
-    const fit = MathEngine.toFeetInchesFraction(AppState.arch.accumulator, AppState.precision);
-    AppState.arch.expression = `${MathEngine.formatFeetInches(fit)} ${op}`;
+    const accText = MathEngine.formatFeetInchesExact(AppState.arch.accumulator);
+    AppState.arch.expression = `${accText} ${op}`;
     AppState.arch.operator = op;
     AppState.arch.currentInputToken = '';
     AppState.arch.totalInches = 0;
@@ -1028,12 +1180,17 @@ const FeetInchesCalc = {
         break;
     }
 
-    const prevFit = MathEngine.toFeetInchesFraction(prev, AppState.precision);
-    const currFit = MathEngine.toFeetInchesFraction(current, AppState.precision);
+    // Guard against floating point rounding errors (e.g. 138.00000000000003 -> 138)
+    result = Math.round(result * 100000000) / 100000000;
+
+    const prevText = MathEngine.formatFeetInchesExact(prev);
+    const currText = MathEngine.formatFeetInchesExact(current);
     const resFit = MathEngine.toFeetInchesFraction(result, AppState.precision);
 
-    const fullExpr = `${MathEngine.formatFeetInches(prevFit)} ${AppState.arch.operator} ${MathEngine.formatFeetInches(currFit)} =`;
-    const resStr = MathEngine.formatFeetInches(resFit);
+    const fullExpr = `${prevText} ${AppState.arch.operator} ${currText} =`;
+    const resStr = (this.precisionMode === 'exact')
+      ? MathEngine.formatFeetInchesExact(result)
+      : MathEngine.formatFeetInches(resFit);
 
     AppState.arch.expression = fullExpr;
     AppState.arch.totalInches = result;
@@ -1140,10 +1297,7 @@ const FeetInchesCalc = {
     if (this.exprEl) {
       if (AppState.arch.currentInputToken) {
         if (AppState.arch.operator && AppState.arch.accumulator !== null) {
-          const accFit = MathEngine.toFeetInchesFraction(AppState.arch.accumulator, pVal);
-          const accText = isExactMode
-            ? MathEngine.formatFeetInchesExact(AppState.arch.accumulator)
-            : MathEngine.formatFeetInches(accFit);
+          const accText = MathEngine.formatFeetInchesExact(AppState.arch.accumulator);
           this.exprEl.textContent = `${accText} ${AppState.arch.operator} ${AppState.arch.currentInputToken}`;
         } else {
           this.exprEl.textContent = AppState.arch.currentInputToken;
@@ -1155,13 +1309,13 @@ const FeetInchesCalc = {
 
     if (this.exactBadgeEl) {
       if (isExactMode) {
-        this.exactBadgeEl.textContent = 'EXACT';
+        this.exactBadgeEl.innerHTML = `<span class="badge-sub-label">ROUND</span><span class="badge-main-val">EXACT</span>`;
         this.exactBadgeEl.className = 'accuracy-badge exact';
-        this.exactBadgeEl.title = `Displaying EXACT dimension. Click to cycle to ROUNDED TO ${precisionStr}`;
+        this.exactBadgeEl.title = `Displaying EXACT dimension. Click to cycle fraction precision`;
       } else {
-        this.exactBadgeEl.textContent = `ROUNDED TO ${precisionStr}`;
+        this.exactBadgeEl.innerHTML = `<span class="badge-sub-label">ROUND</span><span class="badge-main-val">${precisionStr}</span>`;
         this.exactBadgeEl.className = 'accuracy-badge approx';
-        this.exactBadgeEl.title = `Displaying dimension ROUNDED TO ${precisionStr}. Click to cycle to EXACT`;
+        this.exactBadgeEl.title = `Displaying dimension rounded to ${precisionStr}. Click to cycle fraction precision`;
       }
     }
 
