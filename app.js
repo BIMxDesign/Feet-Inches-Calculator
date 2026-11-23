@@ -429,7 +429,7 @@ const StandardCalc = {
     }
     if (this.barToggleBtn) {
       this.barToggleBtn.classList.toggle('active', isSci);
-      this.barToggleBtn.textContent = isSci ? '🧮 Std' : '🔬 Sci';
+      this.barToggleBtn.textContent = isSci ? 'Std' : 'Sci';
     }
   },
 
@@ -2740,15 +2740,13 @@ const CalculatorModeSwitcher = {
     }
 
     const info = {
-      'standard': { icon: '🧮', text: 'Standard' },
-      'scientific': { icon: '🔬', text: 'Scientific' },
-      'architectural': { icon: '📐', text: 'Architectural' }
-    }[this.currentSubMode] || { icon: '🧮', text: 'Standard' };
+      'standard': { text: 'Standard' },
+      'scientific': { text: 'Scientific' },
+      'architectural': { text: 'Architectural' }
+    }[this.currentSubMode] || { text: 'Standard' };
 
     if (btn) {
-      const iconSpan = btn.querySelector('.toggle-icon');
       const textSpan = btn.querySelector('.toggle-text');
-      if (iconSpan) iconSpan.textContent = info.icon;
       if (textSpan) textSpan.textContent = info.text;
     }
 
@@ -2776,19 +2774,17 @@ const ObjectCounter = {
   currentImage: null,
   imageWidth: 0,
   imageHeight: 0,
-  tags: [], // Array of { x, y, id }
-  activeMode: 'add', // 'add', 'delete', 'sample', or 'highlight'
-  countingArea: null, // { x, y, width, height } in original image coordinates
-  isDraggingArea: false,
-  dragStart: null,
-  dragCurrent: null,
+  tags: [], // Array of { x, y, id, color }
+  activeMode: 'add', // 'add' or 'delete'
   tagColor: '#ef4444',
   tagSize: 'auto', // 'auto', 'small', 'medium', 'large'
   showNumbers: true,
-  sensitivity: 50,
-  preset: 'circles', // 'circles', 'contrast', 'general'
   objectRadius: 19, // ~38px default diameter
   isInitialized: false,
+  isDraggingTag: false,
+  draggedTagIndex: -1,
+  dragTagMoved: false,
+  dragStartPos: null,
 
   init() {
     if (this.isInitialized) return;
@@ -2831,57 +2827,13 @@ const ObjectCounter = {
       });
     }
 
-    // Sample selector
-    document.getElementById('counterSampleSelect')?.addEventListener('change', (e) => {
-      const sample = e.target.value;
-      if (sample) this.loadSample(sample);
-    });
-
-    // Quick sample chips in empty state
-    document.querySelectorAll('.sample-chip').forEach(chip => {
-      chip.addEventListener('click', () => {
-        const sample = chip.dataset.sample;
-        if (sample) {
-          const select = document.getElementById('counterSampleSelect');
-          if (select) select.value = sample;
-          this.loadSample(sample);
-        }
-      });
-    });
-
-    // Detection Preset selector
-    document.getElementById('counterPresetSelect')?.addEventListener('change', (e) => {
-      this.preset = e.target.value;
-      this.runAutoCount();
-    });
-
-    // Mode Buttons (Add / Remove / Sample / Highlight)
+    // Mode Buttons (Add / Remove)
     document.getElementById('counterAddModeBtn')?.addEventListener('click', () => {
       this.setMode('add');
     });
 
     document.getElementById('counterDelModeBtn')?.addEventListener('click', () => {
       this.setMode('delete');
-    });
-
-    document.getElementById('counterSampleObjectBtn')?.addEventListener('click', () => {
-      this.setMode(this.activeMode === 'sample' ? 'add' : 'sample');
-    });
-
-    document.getElementById('counterHighlightBtn')?.addEventListener('click', () => {
-      this.setMode(this.activeMode === 'highlight' ? 'add' : 'highlight');
-    });
-
-    document.getElementById('counterClearAreaBtn')?.addEventListener('click', () => {
-      this.countingArea = null;
-      this.updateAreaUI();
-      this.runAutoCount();
-      showToast('Cleared highlight zone. Counting entire image.');
-    });
-
-    // Auto Count Button
-    document.getElementById('counterAutoBtn')?.addEventListener('click', () => {
-      this.runAutoCount();
     });
 
     // Clear Button
@@ -2899,20 +2851,6 @@ const ObjectCounter = {
       this.objectRadius = Math.round(diameter / 2);
       if (objSizeVal) objSizeVal.textContent = `${diameter}px`;
       this.render();
-    });
-    objSizeSlider?.addEventListener('change', () => {
-      this.runAutoCount();
-    });
-
-    // Sensitivity Slider
-    const sensSlider = document.getElementById('counterSensitivity');
-    const sensVal = document.getElementById('counterSensitivityVal');
-    sensSlider?.addEventListener('input', (e) => {
-      this.sensitivity = parseInt(e.target.value, 10);
-      if (sensVal) sensVal.textContent = `${this.sensitivity}%`;
-    });
-    sensSlider?.addEventListener('change', () => {
-      this.runAutoCount();
     });
 
     // Tag Size
@@ -2937,79 +2875,111 @@ const ObjectCounter = {
       this.render();
     });
 
-    // Canvas Interactive Events (Click, Drag Highlight, Delete, Sample)
+    // Canvas Interactive Events: Tag placement, drag-to-reposition, and removal
     if (this.canvas) {
       this.canvas.addEventListener('mousedown', (e) => {
         if (!this.currentImage) return;
-        if (this.activeMode === 'highlight') {
-          const rect = this.canvas.getBoundingClientRect();
-          const scaleX = this.canvas.width / rect.width;
-          const scaleY = this.canvas.height / rect.height;
-          const x = (e.clientX - rect.left) * scaleX;
-          const y = (e.clientY - rect.top) * scaleY;
-          this.isDraggingArea = true;
-          this.dragStart = { x, y };
-          this.dragCurrent = { x, y };
-        }
-      });
-
-      window.addEventListener('mousemove', (e) => {
-        if (this.isDraggingArea && this.dragStart && this.canvas) {
-          const rect = this.canvas.getBoundingClientRect();
-          const scaleX = this.canvas.width / rect.width;
-          const scaleY = this.canvas.height / rect.height;
-          const x = Math.max(0, Math.min(this.canvas.width, (e.clientX - rect.left) * scaleX));
-          const y = Math.max(0, Math.min(this.canvas.height, (e.clientY - rect.top) * scaleY));
-          this.dragCurrent = { x, y };
-          this.render();
-        }
-      });
-
-      window.addEventListener('mouseup', () => {
-        if (this.isDraggingArea && this.dragStart && this.dragCurrent) {
-          const x1 = Math.min(this.dragStart.x, this.dragCurrent.x);
-          const y1 = Math.min(this.dragStart.y, this.dragCurrent.y);
-          const x2 = Math.max(this.dragStart.x, this.dragCurrent.x);
-          const y2 = Math.max(this.dragStart.y, this.dragCurrent.y);
-          const w = x2 - x1;
-          const h = y2 - y1;
-
-          this.isDraggingArea = false;
-          this.dragStart = null;
-          this.dragCurrent = null;
-
-          if (w > 20 && h > 20) {
-            this.countingArea = {
-              x: Math.round(x1),
-              y: Math.round(y1),
-              width: Math.round(w),
-              height: Math.round(h)
-            };
-            this.updateAreaUI();
-            this.setMode('add');
-            this.runAutoCount();
-            showToast(`Highlight zone set (${Math.round(w)}×${Math.round(h)}px). Counted ${this.tags.length} items`);
-          } else {
-            this.render();
-          }
-        }
-      });
-
-      this.canvas.addEventListener('click', (e) => {
-        if (!this.currentImage) return;
-        if (this.isDraggingArea) return;
         const rect = this.canvas.getBoundingClientRect();
         const scaleX = this.canvas.width / rect.width;
         const scaleY = this.canvas.height / rect.height;
         const x = (e.clientX - rect.left) * scaleX;
         const y = (e.clientY - rect.top) * scaleY;
 
-        if (this.activeMode === 'sample') {
-          this.sampleObjectAt(x, y);
-        } else if (this.activeMode === 'delete') {
-          this.removeTagAt(x, y);
+        const nearTagIdx = this.findTagNear(x, y);
+
+        if (this.activeMode === 'delete') {
+          if (nearTagIdx !== -1) {
+            this.removeTag(nearTagIdx);
+          }
+          return;
+        }
+
+        // In Add / Edit Mode: If clicked on an already added tag, start dragging it to reposition!
+        if (nearTagIdx !== -1) {
+          this.isDraggingTag = true;
+          this.draggedTagIndex = nearTagIdx;
+          this.dragTagMoved = false;
+          this.dragStartPos = { x, y };
+          this.canvas.style.cursor = 'grabbing';
+          this.render();
+          return;
+        }
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!this.canvas || !this.currentImage) return;
+        const rect = this.canvas.getBoundingClientRect();
+        const scaleX = this.canvas.width / rect.width;
+        const scaleY = this.canvas.height / rect.height;
+        const x = Math.max(0, Math.min(this.canvas.width, (e.clientX - rect.left) * scaleX));
+        const y = Math.max(0, Math.min(this.canvas.height, (e.clientY - rect.top) * scaleY));
+
+        if (this.isDraggingTag && this.draggedTagIndex >= 0 && this.draggedTagIndex < this.tags.length) {
+          const dx = x - this.dragStartPos.x;
+          const dy = y - this.dragStartPos.y;
+          if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
+            this.dragTagMoved = true;
+          }
+          this.tags[this.draggedTagIndex].x = Math.round(x);
+          this.tags[this.draggedTagIndex].y = Math.round(y);
+          this.canvas.style.cursor = 'grabbing';
+          this.render();
+          return;
+        }
+
+        // Hover cursor over tags
+        const isInside = e.clientX >= rect.left && e.clientX <= rect.right &&
+                         e.clientY >= rect.top && e.clientY <= rect.bottom;
+        if (isInside) {
+          if (this.activeMode === 'delete') {
+            this.canvas.style.cursor = 'not-allowed';
+          } else {
+            const near = this.findTagNear(x, y);
+            this.canvas.style.cursor = near !== -1 ? 'grab' : 'crosshair';
+          }
+        }
+      });
+
+      window.addEventListener('mouseup', () => {
+        if (this.isDraggingTag) {
+          const moved = this.dragTagMoved;
+          this.isDraggingTag = false;
+          this.draggedTagIndex = -1;
+          this.dragStartPos = null;
+          if (this.canvas) {
+            this.canvas.style.cursor = 'crosshair';
+          }
+          this.render();
+          if (moved) {
+            showToast('Tag position updated');
+          }
+        }
+      });
+
+      this.canvas.addEventListener('click', (e) => {
+        if (!this.currentImage) return;
+        if (this.dragTagMoved) {
+          this.dragTagMoved = false;
+          return;
+        }
+
+        const rect = this.canvas.getBoundingClientRect();
+        const scaleX = this.canvas.width / rect.width;
+        const scaleY = this.canvas.height / rect.height;
+        const x = (e.clientX - rect.left) * scaleX;
+        const y = (e.clientY - rect.top) * scaleY;
+
+        const nearIdx = this.findTagNear(x, y);
+
+        if (this.activeMode === 'delete') {
+          if (nearIdx !== -1) {
+            this.removeTag(nearIdx);
+          }
         } else if (this.activeMode === 'add') {
-          this.addTag(x, y);
+          // If click is on empty space, add a new tag
+          if (nearIdx === -1) {
+            this.addTag(x, y);
+          }
         }
       });
 
@@ -3026,19 +2996,9 @@ const ObjectCounter = {
       });
     }
 
-    // Export & Calculator Integration
-    document.getElementById('counterSendToCalcBtn')?.addEventListener('click', () => {
-      this.sendToCalculator();
-    });
-
+    // Export image
     document.getElementById('counterExportImageBtn')?.addEventListener('click', () => {
       this.exportImage();
-    });
-
-    document.getElementById('counterCopyCountBtn')?.addEventListener('click', () => {
-      const count = this.tags.length;
-      navigator.clipboard?.writeText(String(count));
-      showToast(`Copied count: ${count}`);
     });
   },
 
@@ -3046,54 +3006,17 @@ const ObjectCounter = {
     this.activeMode = mode;
     document.getElementById('counterAddModeBtn')?.classList.toggle('active', mode === 'add');
     document.getElementById('counterDelModeBtn')?.classList.toggle('active', mode === 'delete');
-    document.getElementById('counterSampleObjectBtn')?.classList.toggle('active', mode === 'sample');
-    document.getElementById('counterHighlightBtn')?.classList.toggle('active', mode === 'highlight');
 
     if (this.canvas) {
       if (mode === 'delete') {
         this.canvas.style.cursor = 'not-allowed';
-      } else if (mode === 'sample') {
-        this.canvas.style.cursor = 'crosshair';
-        if (this.statusMsg) {
-          this.statusMsg.textContent = '🎯 Guide Object: Click on any ONE pipe or object in the image to calibrate size and detection model.';
-        }
-        showToast('Click on 1 object to calibrate size');
-      } else if (mode === 'highlight') {
-        this.canvas.style.cursor = 'crosshair';
-        if (this.statusMsg) {
-          this.statusMsg.textContent = '🖍️ Highlight Tool: Click and drag on the photo to draw your counting area (e.g. around the logs).';
-        }
-        showToast('Drag on photo to highlight counting area');
+        if (this.statusMsg) this.statusMsg.textContent = 'Remove Tag Mode: Click on any tag to remove it.';
       } else {
         this.canvas.style.cursor = 'crosshair';
+        if (this.statusMsg) this.statusMsg.textContent = 'Add Tag Mode: Click to add tag with selected color, or drag existing tags to reposition.';
       }
     }
   },
-
-  updateAreaUI() {
-    const clearBtn = document.getElementById('counterClearAreaBtn');
-    if (clearBtn) {
-      clearBtn.style.display = this.countingArea ? 'inline-flex' : 'none';
-    }
-    const highlightBtn = document.getElementById('counterHighlightBtn');
-    if (highlightBtn) {
-      if (this.countingArea) {
-        highlightBtn.classList.add('has-area');
-        highlightBtn.title = `Highlighted area active (${this.countingArea.width}×${this.countingArea.height}px). Click to re-draw.`;
-      } else {
-        highlightBtn.classList.remove('has-area');
-        highlightBtn.title = 'Click & drag on photo to highlight counting area';
-      }
-    }
-    this.render();
-  },
-
-  isInsideCountingArea(x, y) {
-    if (!this.countingArea) return true;
-    const { x: ax, y: ay, width: aw, height: ah } = this.countingArea;
-    return x >= ax && x <= ax + aw && y >= ay && y <= ay + ah;
-  },
-
   loadFile(file) {
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -3103,8 +3026,6 @@ const ObjectCounter = {
         this.imageWidth = img.naturalWidth || img.width;
         this.imageHeight = img.naturalHeight || img.height;
         this.tags = [];
-        this.countingArea = null;
-        this.updateAreaUI();
         if (this.emptyState) this.emptyState.style.display = 'none';
 
         // Auto-estimate default object diameter based on image resolution
@@ -3116,10 +3037,9 @@ const ObjectCounter = {
         if (sliderVal) sliderVal.textContent = `${autoRadius * 2}px`;
 
         if (this.statusMsg) {
-          this.statusMsg.textContent = `Loaded image (${this.imageWidth}×${this.imageHeight}px). Use 🖍️ Highlight Area to focus counting or click "⚡ Auto Count".`;
+          this.statusMsg.textContent = `Loaded image (${this.imageWidth}×${this.imageHeight}px). Click to add tags, or drag existing tags to reposition.`;
         }
-        this.render();
-        setTimeout(() => this.runAutoCount(), 200);
+        this.updateUI();
       };
       img.src = e.target.result;
     };
@@ -3854,14 +3774,11 @@ const ObjectCounter = {
   },
 
   addTag(x, y) {
-    if (!this.isInsideCountingArea(x, y)) {
-      showToast('Click inside highlighted zone or clear area first');
-      return;
-    }
     this.tags.push({
       x: Math.round(x),
       y: Math.round(y),
-      id: this.tags.length + 1
+      id: this.tags.length + 1,
+      color: this.tagColor || '#ef4444'
     });
     this.updateUI();
   },
@@ -3902,9 +3819,42 @@ const ObjectCounter = {
   },
 
   updateUI() {
+    const total = this.tags.length;
     if (this.totalDisplay) {
-      this.totalDisplay.textContent = String(this.tags.length);
+      this.totalDisplay.textContent = String(total);
     }
+
+    // Breakdown per tag color
+    const colorCounts = {};
+    this.tags.forEach(t => {
+      const col = t.color || '#ef4444';
+      colorCounts[col] = (colorCounts[col] || 0) + 1;
+    });
+
+    const breakdownEl = document.getElementById('counterColorBreakdown');
+    if (breakdownEl) {
+      const palette = [
+        { color: '#ef4444', name: 'Red' },
+        { color: '#10b981', name: 'Green' },
+        { color: '#3b82f6', name: 'Blue' },
+        { color: '#f59e0b', name: 'Amber' },
+        { color: '#8b5cf6', name: 'Purple' }
+      ];
+
+      const activeColors = palette.filter(p => (colorCounts[p.color] || 0) > 0);
+      if (activeColors.length === 0) {
+        breakdownEl.innerHTML = '';
+      } else {
+        breakdownEl.innerHTML = activeColors.map(p => {
+          const cnt = colorCounts[p.color] || 0;
+          return `<span class="color-count-chip" title="${p.name}: ${cnt} tags">` +
+            `<span class="color-count-swatch" style="background-color: ${p.color};"></span>` +
+            `<span class="color-count-num">${cnt}</span>` +
+          `</span>`;
+        }).join('');
+      }
+    }
+
     this.render();
   },
 
@@ -3924,87 +3874,17 @@ const ObjectCounter = {
 
     ctx.drawImage(this.currentImage, 0, 0);
 
-    // Render Counting Highlight Zone & Outside Dimming Mask
-    const activeArea = this.isDraggingArea && this.dragStart && this.dragCurrent
-      ? {
-          x: Math.min(this.dragStart.x, this.dragCurrent.x),
-          y: Math.min(this.dragStart.y, this.dragCurrent.y),
-          width: Math.abs(this.dragCurrent.x - this.dragStart.x),
-          height: Math.abs(this.dragCurrent.y - this.dragStart.y)
-        }
-      : this.countingArea;
-
-    if (activeArea && activeArea.width > 2 && activeArea.height > 2) {
-      const { x, y, width: aw, height: ah } = activeArea;
-
-      // 1. Semi-transparent dark mask outside the counting zone
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.42)';
-      // Top
-      ctx.fillRect(0, 0, this.canvas.width, y);
-      // Bottom
-      ctx.fillRect(0, y + ah, this.canvas.width, this.canvas.height - (y + ah));
-      // Left
-      ctx.fillRect(0, y, x, ah);
-      // Right
-      ctx.fillRect(x + aw, y, this.canvas.width - (x + aw), ah);
-
-      // 2. Cyan highlight tint inside counting zone
-      ctx.fillStyle = 'rgba(14, 165, 233, 0.08)';
-      ctx.fillRect(x, y, aw, ah);
-
-      // 3. Crisp dashed glowing border
-      ctx.save();
-      ctx.strokeStyle = '#0284c7';
-      ctx.lineWidth = 2.4;
-      ctx.setLineDash([8, 5]);
-      ctx.strokeRect(x, y, aw, ah);
-      ctx.restore();
-
-      // 4. Corner anchor pins
-      const pin = 7;
-      ctx.fillStyle = '#0ea5e9';
-      ctx.fillRect(x - pin/2, y - pin/2, pin, pin);
-      ctx.fillRect(x + aw - pin/2, y - pin/2, pin, pin);
-      ctx.fillRect(x - pin/2, y + ah - pin/2, pin, pin);
-      ctx.fillRect(x + aw - pin/2, y + ah - pin/2, pin, pin);
-
-      // 5. Zone Label Badge
-      ctx.save();
-      const badgeText = `📐 Counting Zone (${Math.round(aw)} × ${Math.round(ah)}px)`;
-      ctx.font = 'bold 11px sans-serif';
-      const textMetrics = ctx.measureText(badgeText);
-      const bWidth = textMetrics.width + 16;
-      const bHeight = 22;
-      const bx = Math.max(6, Math.min(x, this.canvas.width - bWidth - 6));
-      const by = Math.max(6, y - bHeight - 4 < 0 ? y + 6 : y - bHeight - 4);
-
-      ctx.fillStyle = 'rgba(14, 165, 233, 0.95)';
-      ctx.beginPath();
-      if (ctx.roundRect) {
-        ctx.roundRect(bx, by, bWidth, bHeight, 4);
-      } else {
-        ctx.rect(bx, by, bWidth, bHeight);
-      }
-      ctx.fill();
-
-      ctx.fillStyle = '#ffffff';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(badgeText, bx + 8, by + bHeight / 2);
-      ctx.restore();
-    }
-
     // Render Numbered Tags
     const radius = this.getTagRadius();
     const fontSize = Math.max(8, Math.round(radius * 1.05));
 
-    this.tags.forEach((tag) => {
+    this.tags.forEach((tag, idx) => {
       ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
       ctx.shadowBlur = 4;
       ctx.shadowOffsetX = 1;
       ctx.shadowOffsetY = 1;
 
-      ctx.fillStyle = this.tagColor;
+      ctx.fillStyle = tag.color || this.tagColor || '#ef4444';
       ctx.beginPath();
       ctx.arc(tag.x, tag.y, radius, 0, Math.PI * 2);
       ctx.fill();
@@ -4013,6 +3893,15 @@ const ObjectCounter = {
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = Math.max(1.2, radius * 0.15);
       ctx.stroke();
+
+      // Highlight currently dragged tag with a glowing ring
+      if (this.isDraggingTag && this.draggedTagIndex === idx) {
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(tag.x, tag.y, radius + 3, 0, Math.PI * 2);
+        ctx.stroke();
+      }
 
       if (this.showNumbers && radius >= 6) {
         ctx.fillStyle = '#ffffff';
@@ -5931,7 +5820,7 @@ const RevitFormula = {
               <span class="param-type-badge">${f.type}</span>
             </span>
             <button type="button" class="btn-copy-formula" data-formula="${this.escapeHtml(f.formula)}">
-              📋 Copy Formula
+              Copy Formula
             </button>
           </div>
           <div class="formula-code-box">
@@ -6474,7 +6363,7 @@ const RevitFormula = {
         <div class="formula-card-item">
           <div class="formula-card-header">
             <span class="formula-param-name">${f.param} <span class="param-type-badge">${f.type}</span></span>
-            <button type="button" class="btn-copy-formula" data-formula="${this.escapeHtml(f.formula)}">📋 Copy Formula</button>
+            <button type="button" class="btn-copy-formula" data-formula="${this.escapeHtml(f.formula)}">Copy Formula</button>
           </div>
           <div class="formula-code-box"><code class="formula-code-text">${this.escapeHtml(f.formula)}</code></div>
           <p class="formula-note">${f.note}</p>
@@ -6655,7 +6544,7 @@ const RevitFormula = {
         <div class="formula-card-item">
           <div class="formula-card-header">
             <span class="formula-param-name">${f.param} <span class="param-type-badge">${f.type}</span></span>
-            <button type="button" class="btn-copy-formula" data-formula="${this.escapeHtml(f.formula)}">📋 Copy Formula</button>
+            <button type="button" class="btn-copy-formula" data-formula="${this.escapeHtml(f.formula)}">Copy Formula</button>
           </div>
           <div class="formula-code-box"><code class="formula-code-text">${this.escapeHtml(f.formula)}</code></div>
           <p class="formula-note">${f.note}</p>
@@ -6793,7 +6682,7 @@ const RevitFormula = {
         <div class="formula-card-item">
           <div class="formula-card-header">
             <span class="formula-param-name">${f.param} <span class="param-type-badge">${f.type}</span></span>
-            <button type="button" class="btn-copy-formula" data-formula="${this.escapeHtml(f.formula)}">📋 Copy Formula</button>
+            <button type="button" class="btn-copy-formula" data-formula="${this.escapeHtml(f.formula)}">Copy Formula</button>
           </div>
           <div class="formula-code-box"><code class="formula-code-text">${this.escapeHtml(f.formula)}</code></div>
           <p class="formula-note">${f.note}</p>
@@ -6909,7 +6798,7 @@ const RevitFormula = {
         <div class="formula-card-item">
           <div class="formula-card-header">
             <span class="formula-param-name">${f.param} <span class="param-type-badge">${f.type}</span></span>
-            <button type="button" class="btn-copy-formula" data-formula="${this.escapeHtml(f.formula)}">📋 Copy Formula</button>
+            <button type="button" class="btn-copy-formula" data-formula="${this.escapeHtml(f.formula)}">Copy Formula</button>
           </div>
           <div class="formula-code-box"><code class="formula-code-text">${this.escapeHtml(f.formula)}</code></div>
           <p class="formula-note">${f.note}</p>
@@ -6966,7 +6855,7 @@ const RevitFormula = {
         <div class="formula-code-box">
           <code class="formula-code-text">${this.escapeHtml(item.syntax)}</code>
           <button type="button" class="btn-copy-formula" data-formula="${this.escapeHtml(item.syntax)}" title="Copy Revit Syntax">
-            📋 Copy
+            Copy
           </button>
         </div>
         <div class="cheat-example">
@@ -7018,7 +6907,6 @@ const GutterCalculator = {
   // 76 US Cities with 10-Yr / 100-Yr Rainfall Intensities and Drainable Areas (from NOAA Atlas 14 / IPC Ch. 11)
   // [CityStateName, I_10 (in/hr), I_100 (in/hr), Area_10 (sq ft), Area_100 (sq ft)]
   LOCATIONS: [
-    ["Washington -- Seattle", 2.1, 3.3, 570, 360],
     ["Alabama -- Birmingham", 7.5, 10.1, 160, 120],
     ["Alabama -- Mobile", 8.2, 10.8, 150, 110],
     ["Alaska -- Fairbanks", 2.1, 3.8, 570, 310],
@@ -7029,19 +6917,19 @@ const GutterCalculator = {
     ["Arkansas -- Little Rock", 7.4, 10.0, 160, 120],
     ["California -- Los Angeles", 4.9, 6.7, 250, 180],
     ["California -- Sacramento", 2.5, 3.9, 480, 310],
-    ["California -- San Francisco", 2.7, 3.7, 450, 330],
     ["California -- San Diego", 2.2, 3.1, 540, 390],
-    ["Colorado -- Denver", 5.7, 9.1, 210, 130],
+    ["California -- San Francisco", 2.7, 3.7, 450, 330],
     ["Colorado -- Boulder", 6.4, 9.4, 190, 130],
+    ["Colorado -- Denver", 5.7, 9.1, 210, 130],
     ["Connecticut -- Hartford", 6.2, 8.7, 190, 140],
     ["District of Columbia", 7.1, 9.7, 170, 120],
     ["Florida -- Jacksonville", 7.9, 10.1, 150, 120],
     ["Florida -- Miami", 7.7, 9.8, 160, 120],
     ["Florida -- Tampa", 8.3, 10.8, 140, 110],
     ["Georgia -- Atlanta", 7.3, 9.9, 160, 120],
+    ["Hawaii -- Hilo", 17.4, 19.2, 70, 60],
     ["Hawaii -- Honolulu", 8.7, 12.0, 140, 100],
     ["Hawaii -- Kahului", 7.0, 12.0, 170, 100],
-    ["Hawaii -- Hilo", 17.4, 19.2, 70, 60],
     ["Hawaii -- Lihue", 10.4, 14.4, 110, 80],
     ["Idaho -- Boise", 1.8, 3.3, 660, 360],
     ["Illinois -- Chicago", 6.8, 9.3, 180, 130],
@@ -7060,8 +6948,8 @@ const GutterCalculator = {
     ["Montana -- Helena", 1.8, 3.1, 660, 390],
     ["Montana -- Missoula", 1.8, 2.4, 660, 500],
     ["Nebraska -- Omaha", 7.4, 10.5, 160, 110],
-    ["Nevada -- Reno", 2.3, 4.5, 530, 270],
     ["Nevada -- Las Vegas", 2.1, 5.2, 570, 230],
+    ["Nevada -- Reno", 2.3, 4.5, 530, 270],
     ["New Jersey -- Trenton", 6.7, 9.3, 180, 130],
     ["New Mexico -- Albuquerque", 4.0, 6.7, 300, 180],
     ["New Mexico -- Santa Fe", 4.5, 6.4, 270, 180],
@@ -7079,15 +6967,16 @@ const GutterCalculator = {
     ["Pennsylvania -- Pittsburgh", 6.4, 8.8, 190, 140],
     ["Rhode Island -- Providence", 5.6, 7.8, 210, 150],
     ["South Carolina -- Charleston", 7.2, 9.4, 170, 130],
-    ["Tennessee -- Memphis", 7.4, 10.0, 160, 120],
     ["Tennessee -- Knoxville", 6.7, 9.0, 180, 130],
-    ["Texas -- Fort Worth", 7.6, 10.5, 193, 110],
+    ["Tennessee -- Memphis", 7.4, 10.0, 160, 120],
     ["Texas -- Dallas", 7.6, 10.5, 160, 110],
+    ["Texas -- Fort Worth", 7.6, 10.5, 193, 110],
     ["Texas -- Houston", 8.2, 10.8, 150, 110],
     ["Texas -- San Antonio", 7.6, 10.5, 160, 110],
     ["Utah -- Provo", 3.0, 5.2, 410, 230],
     ["Utah -- Salt Lake City", 2.8, 4.3, 430, 280],
     ["Virginia -- Norfolk", 7.1, 9.5, 170, 130],
+    ["Washington -- Seattle", 2.1, 3.3, 570, 360],
     ["Washington -- Spokane", 2.1, 3.5, 570, 340],
     ["West Virginia -- Parkersburg", 6.6, 9.1, 180, 130],
     ["Wisconsin -- Madison", 6.8, 9.5, 180, 130],
@@ -7127,22 +7016,62 @@ const GutterCalculator = {
     }
     this.initialized = true;
 
+    // Ensure LOCATIONS is in strict alphabetical order
+    this.LOCATIONS.sort((a, b) => a[0].localeCompare(b[0]));
+
     // Populate City Select
     const citySelect = document.getElementById('gutterCitySelect');
     if (citySelect) {
       citySelect.innerHTML = `
         ${this.LOCATIONS.map((loc, idx) => `<option value="${idx}">${loc[0]} (${loc[2]}″ 100-yr / ${loc[1]}″ 10-yr)</option>`).join('')}
-        <option value="__custom__">✏️ Custom Rainfall Intensity...</option>
+        <option value="__custom__">Custom Rainfall Intensity...</option>
       `;
-      citySelect.value = this.state.cityIndex;
+
+      // Always show last selected city (restored from localStorage)
+      const savedCity = localStorage.getItem('gutter_last_selected_city');
+      let initialIdx = -1;
+      if (savedCity) {
+        if (savedCity === '__custom__') {
+          initialIdx = '__custom__';
+        } else {
+          initialIdx = this.LOCATIONS.findIndex(l => l[0] === savedCity);
+        }
+      }
+      if (initialIdx === -1) {
+        // Default to "Washington -- Seattle" if no previous selection exists
+        initialIdx = this.LOCATIONS.findIndex(l => l[0].includes('Seattle'));
+        if (initialIdx === -1) initialIdx = 0;
+      }
+
+      if (initialIdx === '__custom__') {
+        this.state.isCustomRainfall = true;
+        citySelect.value = '__custom__';
+        const customWrap = document.getElementById('gutterCustomIntensityWrap');
+        if (customWrap) customWrap.style.display = 'block';
+      } else {
+        this.state.isCustomRainfall = false;
+        this.state.cityIndex = initialIdx;
+        citySelect.value = initialIdx;
+        const customWrap = document.getElementById('gutterCustomIntensityWrap');
+        if (customWrap) customWrap.style.display = 'none';
+        localStorage.setItem('gutter_last_selected_city', this.LOCATIONS[initialIdx][0]);
+      }
+
       citySelect.addEventListener('change', () => {
         if (citySelect.value === '__custom__') {
           this.state.isCustomRainfall = true;
-          document.getElementById('gutterCustomIntensityWrap').style.display = 'block';
+          localStorage.setItem('gutter_last_selected_city', '__custom__');
+          const customWrap = document.getElementById('gutterCustomIntensityWrap');
+          if (customWrap) customWrap.style.display = 'block';
         } else {
           this.state.isCustomRainfall = false;
           this.state.cityIndex = parseInt(citySelect.value, 10);
-          document.getElementById('gutterCustomIntensityWrap').style.display = 'none';
+          const chosen = this.LOCATIONS[this.state.cityIndex];
+          if (chosen) {
+            localStorage.setItem('gutter_last_selected_city', chosen[0]);
+          }
+          const customWrap = document.getElementById('gutterCustomIntensityWrap');
+          if (customWrap) customWrap.style.display = 'none';
         }
         this.updateAll();
       });
@@ -7630,13 +7559,13 @@ const GutterCalculator = {
     if (codePassBadge) {
       if (r.isIpcPass) {
         codePassBadge.className = 'gutter-code-badge pass';
-        codePassBadge.textContent = '✅ Meets IPC 1106.3';
+        codePassBadge.textContent = 'Meets IPC 1106.3';
       } else {
         codePassBadge.className = 'gutter-code-badge';
         codePassBadge.style.background = '#fef2f2';
         codePassBadge.style.color = '#dc2626';
         codePassBadge.style.border = '1px solid #f87171';
-        codePassBadge.textContent = '⚠️ Exceeds IPC Capacity';
+        codePassBadge.textContent = 'Exceeds IPC Capacity';
       }
     }
 
@@ -7966,7 +7895,7 @@ const GutterCalculator = {
           <!-- DS Tag Pill -->
           <g transform="translate(${isLeft ? -52 : 6}, -9)">
             <rect width="46" height="18" rx="9" fill="#10b981" stroke="#ffffff" stroke-width="1" filter="url(#dsShadow)"/>
-            <text x="23" y="12.5" fill="#ffffff" font-size="9" font-weight="700" text-anchor="middle" font-family="-apple-system, Segoe UI, Roboto, sans-serif">💧 ${ds.id}</text>
+            <text x="23" y="12.5" fill="#ffffff" font-size="9" font-weight="700" text-anchor="middle" font-family="-apple-system, Segoe UI, Roboto, sans-serif">${ds.id}</text>
           </g>
         </g>
       `;
@@ -8035,7 +7964,7 @@ const GutterCalculator = {
     if (!r.cityName) return;
 
     const specText = `========================================================
-ROOF DRAINAGE & SIZING SPECIFICATION (SMACNA & IBC / IPC)
+ROOF GUTTER & DOWNSPOUT CALCULATION
 ========================================================
 Project Location:      ${r.cityName}
 Rainfall Intensity:    ${r.intensity.toFixed(1)} in./hr (${r.storm}-Year Storm Design)
@@ -8049,24 +7978,17 @@ Total Plan Area:       ${Math.round(r.planArea).toLocaleString()} sq. ft.
 Effective Design Area: ${Math.round(r.designArea).toLocaleString()} sq. ft. (Area × Pitch Factor)
 
 GUTTER SPECIFICATION:
-Total Gutter Run:      ${Math.round(r.totalGutterLength)} linear ft. (${this.state.gutterPlacement})
-Recommended Profile:   ${r.recGutterTitle}
-Recommended Product:   ${r.recGutterModel}
-Min. Required Section: ${r.minGutterWidth}″ Width × ${r.minGutterDepth}″ Depth
-SMACNA Standard:       Hydraulic rectangular empirical capacity (M=1.0)
+Total Gutter Run:       ${Math.round(r.totalGutterLength)} linear ft.
+Recommended Profile:    ${r.recGutterTitle}
+Min. Required Section:  ${r.minGutterWidth}″ Width × ${r.minGutterDepth}″ Depth
 
 DOWNSPOUT SPECIFICATION:
-Quantity:              ${r.minDsCount} Downspouts
-Spacing on Center:     ~${r.effectiveSpacing} ft. o.c. (SMACNA max limit: 50.0 ft)
-Profile & Type:        ${r.recDsSize} (${this.state.dsType})
-Recommended Product:   ${r.recDsModel}
-Section Area:          ${r.dsAreaInches.toFixed(1)} sq. in. (> 7.0 sq. in. commercial min)
+Minimum Quantity:       ${r.minDsCount} Downspouts
+Spacing on Center:      ~${r.effectiveSpacing} ft. o.c.
+Minimum Profile & Type: ${r.recDsSize} (${this.state.dsType})
 
-HYDRAULIC FLOW & CODE COMPLIANCE:
-Total Peak Runoff:     ${r.totalFlowGpm.toFixed(1)} GPM (Rational Method: Q = A * I / 96.15)
-Flow Per Downspout:    ${r.flowPerDsGpm.toFixed(1)} GPM
-IPC 1106.3 Leader Max: ${r.ipcMaxFlowGpm} GPM
-Code Status:           ${r.isIpcPass ? 'PASS - Meets IPC Table 1106.3' : 'EXCEEDS - Increase downspout count'} (${r.ipcCapRatio.toFixed(0)}% Capacity)
+DISCLAIMER:
+This calculation is for preliminary schematic sizing and layout intent only. Actual gutter dimensions, leader routing, secondary emergency overflow scuppers, and final downspout count shall be engineered, confirmed, and stamped by the project's licensed Professional Plumbing Designer / Mechanical Engineer in accordance with local jurisdictional codes and site-specific civil storm water management criteria.
 ========================================================`;
 
     if (typeof copyTextToClipboard === 'function') {
@@ -8074,7 +7996,7 @@ Code Status:           ${r.isIpcPass ? 'PASS - Meets IPC Table 1106.3' : 'EXCEED
     } else {
       navigator.clipboard?.writeText(specText).then(() => {
         if (typeof showToast === 'function') {
-          showToast('Copied Gutter & Downspout Specification to clipboard!');
+          showToast('Copied full calculation specification to clipboard!');
         }
       });
     }

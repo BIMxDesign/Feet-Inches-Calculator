@@ -2645,17 +2645,19 @@ body[data-theme="dark"] .fraction-row.highlighted .frac-rule {
 .counter-header-bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 16px;
   padding-bottom: 12px;
   border-bottom: 1px solid var(--border-subtle);
   margin-bottom: 12px;
 }
 
-.counter-title-wrap {
-  flex: 1;
-  min-width: 220px;
+.counter-stats-container {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
 }
 
 .counter-stats-badge {
@@ -2667,6 +2669,49 @@ body[data-theme="dark"] .fraction-row.highlighted .frac-rule {
   border-radius: var(--radius-md);
   padding: 8px 14px;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+}
+
+.counter-color-breakdown {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.color-count-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  transition: all 0.15s ease;
+}
+
+.color-count-chip:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+}
+
+.color-count-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  display: inline-block;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.2);
+  flex-shrink: 0;
+}
+
+.color-count-num {
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-primary);
 }
 
 .stats-label {
@@ -4795,6 +4840,8 @@ body.dark-theme .diagram-param-input {
   overflow-x: hidden;
   scrollbar-gutter: stable;
   scroll-behavior: smooth;
+  container-type: inline-size;
+  container-name: guttercontainer;
 }
 
 .gutter-calc-scroll::-webkit-scrollbar {
@@ -4924,14 +4971,14 @@ body.dark-theme .btn-subtle-pill:hover {
 /* Two Column Grid: Inputs & Results on Left, Diagram on Right */
 .gutter-calc-grid {
   display: grid;
-  grid-template-columns: minmax(520px, 1.35fr) minmax(360px, 1fr);
+  grid-template-columns: minmax(480px, 1.35fr) minmax(350px, 1fr);
   gap: 20px;
   align-items: start;
   max-width: 1400px;
   margin: 0 auto;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 961px) {
   .gutter-diagram-col {
     position: sticky;
     top: 16px;
@@ -4939,18 +4986,74 @@ body.dark-theme .btn-subtle-pill:hover {
   }
 }
 
-@media (max-width: 1080px) {
+/* Stacking Order: When there is not enough width, Interactive Map / Diagram MUST be at TOP of the page */
+@media (max-width: 960px) {
   .gutter-calc-grid {
     grid-template-columns: 1fr;
+    gap: 16px;
   }
   .gutter-diagram-col {
+    order: -1;
+    grid-row: 1;
     position: static;
+    max-width: 580px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  .gutter-inputs-col {
+    order: 2;
+    grid-row: 2;
+    width: 100%;
   }
 }
 
-/* Hide History Toggle Button specifically when on Gutter & Downspout Calculator */
+@container guttercontainer (max-width: 860px) {
+  .gutter-calc-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .gutter-diagram-col {
+    order: -1;
+    grid-row: 1;
+    position: static;
+    max-width: 580px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  .gutter-inputs-col {
+    order: 2;
+    grid-row: 2;
+    width: 100%;
+  }
+}
+
+/* Allow Window Shell to gracefully expand to 1440px for Gutter & Downspout Calculator on large displays */
+body:has(#view-gutter-calculator.active) .window-shell {
+  max-width: 1440px;
+}
+
+/* Hide History Toggle and Stage Header Right when on Gutter or Count Things */
 body:has(#view-gutter-calculator.active) #historyToggleBtn,
-body:has(#view-gutter-calculator.active) .stage-header-right {
+body:has(#view-gutter-calculator.active) .stage-header-right,
+body:has(#view-object-counter.active) #calcRefreshBtn,
+body:has(#view-object-counter.active) #historyToggleBtn,
+body:has(#view-object-counter.active) .stage-header-right {
+  display: none !important;
+}
+
+/* NO ICONS ON ANY FIELDS / BUTTONS ACROSS WHOLE APPLICATION */
+.item-icon,
+.toggle-icon,
+.mode-icon,
+.conv-pill-icon,
+.tab-icon,
+.place-icon,
+.btn-copy-calc-icon,
+.modal-icon,
+.empty-icon,
+.search-icon,
+.frac-search-icon,
+.tc-icon {
   display: none !important;
 }
 
@@ -5016,6 +5119,12 @@ body.dark-theme .gutter-header-badge {
   align-items: center;
   gap: 14px;
   margin-bottom: 12px;
+  width: 100%;
+}
+
+.gutter-inline-field-row .gutter-select {
+  flex: 1;
+  min-width: 0;
 }
 
 .gutter-inline-label {
@@ -5029,19 +5138,34 @@ body.dark-theme .gutter-header-badge {
 .gutter-dims-inline-row {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 16px;
   margin-bottom: 12px;
-  flex-wrap: wrap;
+  width: 100%;
 }
 
 .gutter-dim-item {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex: 1;
+  min-width: 0;
 }
 
 .gutter-dim-item .gutter-inline-label {
   min-width: auto;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.gutter-dim-item .gutter-input-compact {
+  flex: 1;
+  width: auto;
+  min-width: 50px;
+}
+
+.gutter-dim-item .unit-text {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .gutter-input-compact {
@@ -5077,27 +5201,36 @@ body.dark-theme .gutter-input-compact:focus {
 
 .gutter-pitch-inline-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
   margin-bottom: 14px;
-  flex-wrap: wrap;
+  width: 100%;
 }
 
 .gutter-pitch-input-group {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
+}
+
+.gutter-pitch-input-group .gutter-inline-label {
+  min-width: 165px;
+  flex-shrink: 0;
 }
 
 .gutter-pitch-pills-wrap {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
 }
 
 .gutter-pitch-factor-subtext {
   font-size: 11px;
   color: var(--text-secondary);
+  text-align: center;
 }
 
 .gutter-pitch-factor-subtext strong {
@@ -5111,11 +5244,13 @@ body.dark-theme .gutter-pitch-factor-subtext strong {
 .gutter-shape-pills {
   display: flex;
   gap: 6px;
-  flex-wrap: wrap;
+  flex: 1;
+  width: 100%;
 }
 
 .gutter-shape-pill {
-  padding: 5px 14px;
+  flex: 1;
+  padding: 6px 8px;
   font-size: 12px;
   font-weight: 600;
   background: var(--bg-panel);
@@ -5124,6 +5259,8 @@ body.dark-theme .gutter-pitch-factor-subtext strong {
   color: var(--text-primary);
   cursor: pointer;
   transition: all 0.12s ease;
+  text-align: center;
+  white-space: nowrap;
 }
 
 .gutter-shape-pill:hover {
@@ -5232,15 +5369,89 @@ body.dark-theme .gutter-place-pill.active {
 
 .gutter-summary-results-card {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
   padding: 18px 20px;
 }
 
-.summary-result-row {
+.summary-results-main {
   display: flex;
-  align-items: flex-start;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+}
+
+.summary-results-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.btn-copy-calc {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 18px;
+  background: var(--bg-panel);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 6px;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.btn-copy-calc:hover {
+  background: var(--bg-hover);
+  border-color: #0284c7;
+  color: #0284c7;
+  box-shadow: 0 2px 6px rgba(2, 132, 199, 0.15);
+  transform: translateY(-1px);
+}
+
+.btn-copy-calc:active {
+  transform: translateY(0);
+}
+
+body.dark-theme .btn-copy-calc:hover {
+  border-color: #38bdf8;
+  color: #38bdf8;
+  box-shadow: 0 2px 6px rgba(56, 189, 248, 0.2);
+}
+
+.btn-copy-calc-icon {
+  font-size: 15px;
+}
+
+@media (max-width: 640px) {
+  .gutter-summary-results-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .summary-results-actions {
+    justify-content: flex-start;
+  }
+}
+
+.summary-result-row {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  align-items: baseline;
   gap: 16px;
+}
+
+@media (max-width: 680px) {
+  .summary-result-row {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
 }
 
 .summary-result-label {
@@ -5248,16 +5459,16 @@ body.dark-theme .gutter-place-pill.active {
   font-weight: 700;
   color: var(--text-secondary);
   letter-spacing: 0.5px;
-  min-width: 180px;
-  flex-shrink: 0;
   text-transform: uppercase;
-  padding-top: 1px;
+  white-space: nowrap;
 }
 
 .summary-result-val {
-  font-size: 14.5px;
+  font-size: 18px;
   font-weight: 700;
   color: var(--text-primary);
+  line-height: 1.3;
+  letter-spacing: -0.2px;
 }
 
 .summary-result-val-group {
@@ -5344,6 +5555,8 @@ body.dark-theme .gutter-input:focus {
 /* Segmented Control */
 .gutter-segmented-control {
   display: flex;
+  flex: 1;
+  width: 100%;
   background: var(--bg-panel);
   padding: 3px;
   border-radius: 6px;
@@ -5353,7 +5566,7 @@ body.dark-theme .gutter-input:focus {
 
 .gutter-seg-btn {
   flex: 1;
-  padding: 5px 8px;
+  padding: 6px 10px;
   background: transparent;
   border: none;
   border-radius: 4px;
@@ -5363,6 +5576,7 @@ body.dark-theme .gutter-input:focus {
   cursor: pointer;
   transition: all 0.12s ease;
   white-space: nowrap;
+  text-align: center;
 }
 
 .gutter-seg-btn.active {
@@ -5379,12 +5593,14 @@ body.dark-theme .gutter-seg-btn.active {
 /* Stat Pill Group */
 .gutter-stat-pill-group {
   display: flex;
-  gap: 8px;
+  flex: 1;
+  width: 100%;
+  gap: 10px;
 }
 
 .gutter-stat-mini {
   flex: 1;
-  padding: 6px 10px;
+  padding: 6px 12px;
   background: var(--bg-panel);
   border: 1px solid var(--border-subtle);
   border-radius: 6px;
@@ -5482,11 +5698,12 @@ body.dark-theme .gutter-pitch-factor-text strong {
 .gutter-quick-pitch-pills {
   display: flex;
   gap: 4px;
-  flex-wrap: wrap;
+  width: 100%;
 }
 
 .gutter-quick-pitch {
-  padding: 5px 8px;
+  flex: 1;
+  padding: 5px 4px;
   font-size: 11px;
   font-weight: 600;
   background: var(--bg-panel);
@@ -5495,6 +5712,8 @@ body.dark-theme .gutter-pitch-factor-text strong {
   color: var(--text-secondary);
   cursor: pointer;
   transition: all 0.12s ease;
+  text-align: center;
+  white-space: nowrap;
 }
 
 .gutter-quick-pitch:hover {
@@ -5815,36 +6034,45 @@ body.dark-theme .result-badge-product {
   margin-top: 2px;
 }
 
-/* Metrics Table */
+/* Metrics Table & Unified Table Card */
+.gutter-table-card {
+  background: var(--bg-card);
+  padding: 14px 16px;
+}
+
 .gutter-metrics-table-wrap {
   width: 100%;
   overflow-x: auto;
-  border: 1px solid var(--border-subtle);
-  border-radius: 6px;
-  background: var(--bg-panel);
+  border: none;
+  border-radius: 0;
+  background: transparent;
 }
 
 .gutter-metrics-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 11px;
+  line-height: 1.4;
   text-align: left;
+  background: transparent;
 }
 
 .gutter-metrics-table th {
-  background: var(--bg-card);
-  padding: 9px 12px;
-  font-size: 11px;
+  background: transparent;
+  padding: 5px 8px;
+  font-size: 10px;
   font-weight: 700;
   color: var(--text-secondary);
   text-transform: uppercase;
-  border-bottom: 1px solid var(--border-strong);
+  border-bottom: 1.5px solid var(--border-strong);
+  letter-spacing: 0.3px;
 }
 
 .gutter-metrics-table td {
-  padding: 8px 12px;
+  padding: 4.5px 8px;
   border-bottom: 1px solid var(--border-subtle);
   color: var(--text-primary);
+  font-size: 11px;
 }
 
 .gutter-metrics-table tr:last-child td {
@@ -5854,6 +6082,7 @@ body.dark-theme .result-badge-product {
 .gutter-metrics-table td:nth-child(2) {
   font-family: 'Cascadia Code', Consolas, monospace;
   font-weight: 700;
+  font-size: 11px;
   color: #0284c7;
 }
 
@@ -5863,10 +6092,10 @@ body.dark-theme .gutter-metrics-table td:nth-child(2) {
 
 .metric-status {
   display: inline-block;
-  font-size: 10.5px;
+  font-size: 9.5px;
   font-weight: 700;
-  padding: 2px 7px;
-  border-radius: 4px;
+  padding: 1.5px 6px;
+  border-radius: 3px;
   white-space: nowrap;
 }
 
@@ -5887,14 +6116,15 @@ body.dark-theme .metric-status.pass {
 
 /* Yellow Box Area: Applicable Codes & Designer Disclaimer */
 .gutter-code-notes-block {
-  margin-top: 14px;
-  padding: 12px 14px;
-  background: var(--bg-panel);
-  border: 1px solid var(--border-subtle);
-  border-radius: 6px;
+  margin-top: 10px;
+  padding: 10px 0 0 0;
+  background: transparent;
+  border: none;
+  border-top: 1px solid var(--border-subtle);
+  border-radius: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .code-titles-row {
