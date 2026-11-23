@@ -16,7 +16,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
 
   <!-- Windows 11 Fluent Stylesheet -->
-  <link rel="stylesheet" href="style.css?v=56">
+  <link rel="stylesheet" href="style.css?v=59">
 </head>
 <body data-theme="light">
 
@@ -1636,183 +1636,96 @@
         <!-- ==================================================== -->
         <!-- GUTTER & DOWNSPOUT SIZING CALCULATOR                -->
         <!-- Conforms to SMACNA ASMM & IBC 1503 / IPC Chapter 11   -->
-        <!-- Reference: NorthClad Gutter Sizing & ICC Code         -->
+        <!-- Reference: SMACNA ASMM 7th Ed. & IBC / IPC Chapter 11 Drainage Codes -->
+        <!-- ==================================================== -->
+        <!-- GUTTER & DOWNSPOUT SIZING CALCULATOR                -->
         <!-- ==================================================== -->
         <section id="view-gutter-calculator" class="calc-view">
           <div class="gutter-calc-scroll">
 
-            <!-- Two-Column Responsive Grid (Diagram on Left, Inputs & Results on Right) -->
+            <!-- Two-Column Grid: Inputs & Results on LEFT, Diagram on RIGHT -->
             <div class="gutter-calc-grid">
               
-              <!-- LEFT COLUMN: Interactive Roof Footprint Diagram (Green Box Area, Rotated 90°) -->
-              <div class="gutter-diagram-col">
-                <!-- CARD: Interactive Roof Footprint Diagram -->
-                <div class="fluent-card gutter-card gutter-diagram-card">
-                  <div class="gutter-diagram-header">
-                    <div class="gutter-card-title-group">
-                      <span class="gutter-card-icon">🗺️</span>
-                      <h4 class="gutter-card-title">Interactive Roof Footprint &amp; Drainage Layout</h4>
-                    </div>
-                    <div class="diagram-tool-buttons">
-                      <button type="button" class="btn-diagram-tool active" id="btnToggleFlow" title="Toggle Water Runoff Flow Arrows">
-                        <span class="tool-icon">🌊</span> Flow
-                      </button>
-                      <button type="button" class="btn-diagram-tool active" id="btnToggleDims" title="Toggle Dimension Lines">
-                        <span class="tool-icon">📏</span> Dims
-                      </button>
-                      <button type="button" class="btn-diagram-tool active" id="btnToggleZones" title="Toggle Tributary Catchment Zones">
-                        <span class="tool-icon">🎯</span> Zones
-                      </button>
-                    </div>
-                  </div>
-
-                  <!-- SVG Diagram Stage (Rotated 90°: Portrait Orientation) -->
-                  <div class="gutter-svg-container" id="gutterSvgContainer">
-                    <svg id="gutterRoofSvg" class="gutter-roof-svg" viewBox="0 0 540 680" preserveAspectRatio="xMidYMid meet">
-                      <!-- Rendered dynamically -->
-                    </svg>
-                  </div>
-
-                  <!-- Interactive Diagram Legend / Status Bar -->
-                  <div class="gutter-diagram-legend" id="gutterDiagramLegend">
-                    <span class="legend-item"><span class="legend-swatch roof-swatch"></span> Roof Surface</span>
-                    <span class="legend-item"><span class="legend-swatch ridge-swatch"></span> Ridge Line</span>
-                    <span class="legend-item"><span class="legend-swatch gutter-swatch"></span> Gutter Eave (<span id="legGutterLen">120 ft</span>)</span>
-                    <span class="legend-item"><span class="legend-swatch ds-swatch"></span> Downspouts (<span id="legDsCount">4 DS</span>)</span>
-                    <span class="legend-item"><span class="legend-swatch flow-swatch"></span> Drainage Flow</span>
-                  </div>
-
-                  <!-- Active Downspout Inspector Chip -->
-                  <div id="gutterDsInspector" class="gutter-ds-inspector">
-                    <span class="inspector-badge">Downspout Inspector</span>
-                    <span class="inspector-text" id="gutterDsInspectorText">Hover over or click any downspout marker (DS) in the drawing to view its catchment tributary.</span>
-                  </div>
-                </div>
-              </div>
-
-              <!-- RIGHT COLUMN: Location & Rainfall Intensity, Roof Footprint, Gutter Runs, Sizing Results -->
+              <!-- LEFT COLUMN: Inputs, Results, and Code Compliance Table -->
               <div class="gutter-inputs-col">
                 
-                <!-- Card 1: Location & Storm Intensity (with Code Tables & Copy Spec Actions) -->
-                <div class="fluent-card gutter-card">
-                  <div class="gutter-card-header">
-                    <div class="gutter-card-title-group">
-                      <span class="gutter-card-icon">📍</span>
-                      <h4 class="gutter-card-title">Location &amp; Rainfall Intensity</h4>
-                    </div>
-                    <div class="gutter-header-actions-wrap">
-                      <button type="button" class="btn-subtle-pill" id="gutterViewCodeTablesBtn" title="View IBC &amp; SMACNA Code Sizing Tables">
-                        <span class="icon">📖</span> Code Tables
-                      </button>
-                      <button type="button" class="btn-subtle-pill" id="gutterCopySpecBtn" title="Copy Drainage Specification">
-                        <span class="icon">📋</span> Copy Spec
-                      </button>
-                      <span class="gutter-header-badge" id="gutterStormRateBadge">3.3 in./hr (100-Yr)</span>
-                    </div>
-                  </div>
-
-                  <div class="gutter-form-group">
-                    <label class="gutter-field-label" for="gutterCitySelect">State / City (76 US Meteorological Stations):</label>
+                <!-- Card 1: Location, Rainfall, Roof Geometry, Dimensions & Pitch -->
+                <div class="fluent-card gutter-card gutter-form-card">
+                  
+                  <!-- Row 1: State / City -->
+                  <div class="gutter-inline-field-row">
+                    <label class="gutter-inline-label" for="gutterCitySelect">State / City :</label>
                     <select id="gutterCitySelect" class="gutter-select">
                       <!-- Populated dynamically with all 76 cities + Custom option -->
                     </select>
                   </div>
 
                   <!-- Custom Intensity Input (shows when Custom is chosen) -->
-                  <div id="gutterCustomIntensityWrap" class="gutter-form-group" style="display: none;">
-                    <label class="gutter-field-label" for="gutterCustomIntensityInput">Custom Rainfall Intensity (in./hr):</label>
+                  <div id="gutterCustomIntensityWrap" class="gutter-inline-field-row" style="display: none;">
+                    <label class="gutter-inline-label" for="gutterCustomIntensityInput">Custom Rainfall Intensity :</label>
                     <div class="gutter-input-unit-wrap">
                       <input type="number" id="gutterCustomIntensityInput" class="gutter-input" value="3.5" min="0.1" max="25" step="0.1">
                       <span class="gutter-unit-label">in./hr</span>
                     </div>
                   </div>
 
-                  <div class="gutter-form-row gutter-two-col-row">
-                    <div class="gutter-form-group">
-                      <label class="gutter-field-label">Storm Design Event:</label>
-                      <div class="gutter-segmented-control" id="gutterStormToggle">
-                        <button type="button" class="gutter-seg-btn active" data-storm="100">100-Yr Storm (IBC/IPC)</button>
-                        <button type="button" class="gutter-seg-btn" data-storm="10">10-Yr Storm (SMACNA)</button>
-                      </div>
-                    </div>
-                    <div class="gutter-form-group">
-                      <label class="gutter-field-label">Rainfall Rate &amp; Capacity:</label>
-                      <div class="gutter-stat-pill-group">
-                        <div class="gutter-stat-mini">
-                          <span class="stat-mini-label">Intensity:</span>
-                          <span class="stat-mini-val" id="gutterIntensityVal">3.3 in./hr</span>
-                        </div>
-                        <div class="gutter-stat-mini">
-                          <span class="stat-mini-label">Drain Area/DS:</span>
-                          <span class="stat-mini-val" id="gutterDrainAreaVal">360 sq. ft.</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Card 2: Roof Dimensions, Geometry & Pitch -->
-                <div class="fluent-card gutter-card">
-                  <div class="gutter-card-header">
-                    <div class="gutter-card-title-group">
-                      <span class="gutter-card-icon">📐</span>
-                      <h4 class="gutter-card-title">Roof Footprint, Geometry &amp; Pitch</h4>
-                    </div>
-                    <span class="gutter-header-badge" id="gutterPitchFactorBadge">Factor: 1.05×</span>
-                  </div>
-
-                  <!-- Roof Shape Selector -->
-                  <div class="gutter-form-group">
-                    <label class="gutter-field-label">Roof Geometry Type:</label>
-                    <div class="gutter-shape-selector" id="gutterRoofShapeGroup">
-                      <button type="button" class="gutter-shape-btn active" data-shape="gable">
-                        <span class="shape-icon">🏠</span>
-                        <span class="shape-label">Gable (Dual Pitch)</span>
-                      </button>
-                      <button type="button" class="gutter-shape-btn" data-shape="hip">
-                        <span class="shape-icon">🏛️</span>
-                        <span class="shape-label">Hip (4-Way)</span>
-                      </button>
-                      <button type="button" class="gutter-shape-btn" data-shape="shed">
-                        <span class="shape-icon">📐</span>
-                        <span class="shape-label">Shed (Monoslope)</span>
-                      </button>
-                      <button type="button" class="gutter-shape-btn" data-shape="flat">
-                        <span class="shape-icon">🏢</span>
-                        <span class="shape-label">Flat / Parapet</span>
-                      </button>
+                  <!-- Row 2: Storm Design Event -->
+                  <div class="gutter-inline-field-row">
+                    <label class="gutter-inline-label">Storm Design Event:</label>
+                    <div class="gutter-segmented-control" id="gutterStormToggle">
+                      <button type="button" class="gutter-seg-btn active" data-storm="100">100-Yr Storm (IBC/IPC)</button>
+                      <button type="button" class="gutter-seg-btn" data-storm="10">10-Yr Storm</button>
                     </div>
                   </div>
 
-                  <!-- Dimensions -->
-                  <div class="gutter-form-row gutter-two-col-row">
-                    <div class="gutter-form-group">
-                      <label class="gutter-field-label" for="gutterRoofWidth">Roof Plan Width ($W$):</label>
-                      <div class="gutter-input-unit-wrap">
-                        <input type="text" id="gutterRoofWidth" class="gutter-input" value="40" placeholder="e.g. 40 or 40' 6&quot;">
-                        <span class="gutter-unit-label">ft.</span>
+                  <!-- Row 3: Rainfall Rate & Capacity -->
+                  <div class="gutter-inline-field-row">
+                    <label class="gutter-inline-label">Rainfall Rate &amp; Capacity:</label>
+                    <div class="gutter-stat-pill-group">
+                      <div class="gutter-stat-mini">
+                        <span class="stat-mini-label">INTENSITY:</span>
+                        <span class="stat-mini-val" id="gutterIntensityVal">3.3 in. / hr</span>
                       </div>
-                    </div>
-                    <div class="gutter-form-group">
-                      <label class="gutter-field-label" for="gutterRoofLength">Roof Plan Length ($L$):</label>
-                      <div class="gutter-input-unit-wrap">
-                        <input type="text" id="gutterRoofLength" class="gutter-input" value="60" placeholder="e.g. 60 or 60' 0&quot;">
-                        <span class="gutter-unit-label">ft.</span>
+                      <div class="gutter-stat-mini">
+                        <span class="stat-mini-label">DRAIN AREA/DS:</span>
+                        <span class="stat-mini-val" id="gutterDrainAreaVal">360 sq. ft.</span>
                       </div>
                     </div>
                   </div>
 
-                  <!-- Roof Slope / Pitch -->
-                  <div class="gutter-form-group">
-                    <div class="gutter-pitch-label-row">
-                      <label class="gutter-field-label" for="gutterPitchInput">Roof Slope / Pitch (Rise in 12):</label>
-                      <span class="gutter-pitch-factor-text" id="gutterPitchFactorText">SMACNA Multiplier: <strong>1.05</strong> (4/12 to 5/12)</span>
+                  <!-- Row 4: Roof Geometry Type -->
+                  <div class="gutter-inline-field-row">
+                    <label class="gutter-inline-label">Roof Geometry Type:</label>
+                    <div class="gutter-shape-pills" id="gutterRoofShapeGroup">
+                      <button type="button" class="gutter-shape-btn gutter-shape-pill active" data-shape="gable">Gable</button>
+                      <button type="button" class="gutter-shape-btn gutter-shape-pill" data-shape="hip">Hip (4-Way)</button>
+                      <button type="button" class="gutter-shape-btn gutter-shape-pill" data-shape="shed">Shed (Monoslope)</button>
+                      <button type="button" class="gutter-shape-btn gutter-shape-pill" data-shape="flat">Flat / Parapet</button>
                     </div>
-                    <div class="gutter-pitch-input-row">
-                      <div class="gutter-input-unit-wrap" style="max-width: 130px;">
-                        <input type="number" id="gutterPitchInput" class="gutter-input" value="4" min="0" max="24" step="0.5">
-                        <span class="gutter-unit-label">in./ft.</span>
-                      </div>
+                  </div>
+
+                  <!-- Row 5: Dimensions (Width & Length) -->
+                  <div class="gutter-dims-inline-row">
+                    <div class="gutter-dim-item">
+                      <label class="gutter-inline-label" for="gutterRoofWidth">Roof Plan Width:</label>
+                      <input type="text" id="gutterRoofWidth" class="gutter-input-compact" value="40">
+                      <span class="unit-text">ft.</span>
+                    </div>
+                    <div class="gutter-dim-item">
+                      <label class="gutter-inline-label" for="gutterRoofLength">Roof Plan Length:</label>
+                      <input type="text" id="gutterRoofLength" class="gutter-input-compact" value="60">
+                      <span class="unit-text">ft.</span>
+                    </div>
+                  </div>
+
+                  <!-- Row 6: Roof Slope / Pitch -->
+                  <div class="gutter-pitch-inline-row">
+                    <div class="gutter-pitch-input-group">
+                      <label class="gutter-inline-label" for="gutterPitchInput">Roof Slope / Pitch (Rise in 12):</label>
+                      <input type="number" id="gutterPitchInput" class="gutter-input-compact" value="4" min="0" max="24" step="0.5">
+                      <span class="unit-text">in./ft.</span>
+                    </div>
+                    <div class="gutter-pitch-pills-wrap">
                       <div class="gutter-quick-pitch-pills" id="gutterQuickPitchPills">
                         <button type="button" class="gutter-quick-pitch" data-pitch="0">Flat (0)</button>
                         <button type="button" class="gutter-quick-pitch" data-pitch="3">3:12</button>
@@ -1821,75 +1734,58 @@
                         <button type="button" class="gutter-quick-pitch" data-pitch="8">8:12</button>
                         <button type="button" class="gutter-quick-pitch" data-pitch="12">12:12</button>
                       </div>
+                      <div class="gutter-pitch-factor-subtext" id="gutterPitchFactorText">SMACNA Multiplier: <strong>1.05</strong> (4/12 to 5/12)</div>
                     </div>
                   </div>
 
-                  <!-- Area Summary Strip -->
-                  <div class="gutter-area-summary-strip">
-                    <div class="area-item">
-                      <span class="area-label">Plan Footprint:</span>
-                      <span class="area-val" id="gutterPlanAreaVal">2,400 sq. ft.</span>
-                    </div>
-                    <span class="area-multiplier-symbol">× 1.05 =</span>
-                    <div class="area-item highlight">
-                      <span class="area-label">Effective Design Area:</span>
-                      <span class="area-val" id="gutterDesignAreaVal">2,520 sq. ft.</span>
-                    </div>
+                  <!-- Row 7: Area Summary Banner -->
+                  <div class="gutter-area-banner">
+                    <span class="banner-part">PLAN FOOTPRINT: <strong id="gutterPlanAreaVal">2,400 sq. ft.</strong></span>
+                    <span class="banner-mult">× <span id="gutterPitchMultVal">1.05</span> =</span>
+                    <span class="banner-part highlight">EFFECTIVE DESIGN AREA: <strong id="gutterDesignAreaVal">2,520 sq. ft.</strong></span>
                   </div>
+
                 </div>
 
-                <!-- Card 3: Gutter & Downspout Layout Parameters -->
-                <div class="fluent-card gutter-card">
-                  <div class="gutter-card-header">
-                    <div class="gutter-card-title-group">
-                      <span class="gutter-card-icon">🚰</span>
-                      <h4 class="gutter-card-title">Gutter Runs &amp; Downspout Configuration</h4>
-                    </div>
-                  </div>
-
-                  <!-- Gutter Placement -->
-                  <div class="gutter-form-group">
-                    <label class="gutter-field-label">Gutter Placement / Drainage Eaves:</label>
-                    <div class="gutter-placement-selector" id="gutterPlacementGroup">
-                      <button type="button" class="gutter-place-btn active" data-placement="dual-eaves">
-                        <span class="place-icon">⫸⫷</span>
-                        <span class="place-label">Both Eaves (Dual Sides: 2×L)</span>
+                <!-- Card 2: Gutter Placement & Downspout Settings -->
+                <div class="fluent-card gutter-card gutter-form-card">
+                  
+                  <!-- Row 1: Gutter Placement Grid -->
+                  <div class="gutter-field-block">
+                    <label class="gutter-block-label">Gutter Placement / Drainage Eaves:</label>
+                    <div class="gutter-placement-grid" id="gutterPlacementGroup">
+                      <button type="button" class="gutter-place-btn gutter-place-pill active" data-placement="dual-eaves">
+                        <span class="place-icon">⫸⫷</span> Both Eaves (Dual Sides: 2×L)
                       </button>
-                      <button type="button" class="gutter-place-btn" data-placement="single-eave">
-                        <span class="place-icon">⫸</span>
-                        <span class="place-label">Single Eave (One Side: L)</span>
+                      <button type="button" class="gutter-place-btn gutter-place-pill" data-placement="single-eave">
+                        <span class="place-icon">⫸</span> Single Eave (One Side: L)
                       </button>
-                      <button type="button" class="gutter-place-btn" data-placement="perimeter">
-                        <span class="place-icon">⎕</span>
-                        <span class="place-label">All 4 Sides (Perimeter: 2W+2L)</span>
+                      <button type="button" class="gutter-place-btn gutter-place-pill" data-placement="perimeter">
+                        <span class="place-icon">☐</span> All 4 Sides (Perimeter: 2W+2L)
                       </button>
-                      <button type="button" class="gutter-place-btn" data-placement="custom">
-                        <span class="place-icon">✏️</span>
-                        <span class="place-label">Custom Length</span>
+                      <button type="button" class="gutter-place-btn gutter-place-pill" data-placement="custom">
+                        <span class="place-icon">✏️</span> Custom Length
                       </button>
                     </div>
                   </div>
 
-                  <div class="gutter-form-row gutter-two-col-row">
-                    <div class="gutter-form-group">
-                      <label class="gutter-field-label" for="gutterTotalLength">Total Gutter Length ($L_g$):</label>
-                      <div class="gutter-input-unit-wrap">
-                        <input type="text" id="gutterTotalLength" class="gutter-input" value="120" placeholder="e.g. 120">
-                        <span class="gutter-unit-label">ft.</span>
-                      </div>
+                  <!-- Row 2: Total Length & Spacing -->
+                  <div class="gutter-dims-inline-row">
+                    <div class="gutter-dim-item">
+                      <label class="gutter-inline-label" for="gutterTotalLength">Total Gutter Length:</label>
+                      <input type="text" id="gutterTotalLength" class="gutter-input-compact" value="120">
+                      <span class="unit-text">ft.</span>
                     </div>
-                    <div class="gutter-form-group">
-                      <label class="gutter-field-label" for="gutterDsSpacing">Max Gutter Run Per Downspout ($L_{ds}$):</label>
-                      <div class="gutter-input-unit-wrap">
-                        <input type="number" id="gutterDsSpacing" class="gutter-input" value="40" min="10" max="60" step="5">
-                        <span class="gutter-unit-label">ft. (SMACNA max 50)</span>
-                      </div>
+                    <div class="gutter-dim-item">
+                      <label class="gutter-inline-label" for="gutterDsSpacing">Max Gutter Run Per Downspout:</label>
+                      <input type="number" id="gutterDsSpacing" class="gutter-input-compact" value="40" min="10" max="60" step="5">
+                      <span class="unit-text">ft. (SMACNA max 50)</span>
                     </div>
                   </div>
 
-                  <!-- Downspout Shape & Type -->
-                  <div class="gutter-form-group">
-                    <label class="gutter-field-label" for="gutterDsTypeSelect">Downspout Profile &amp; Construction:</label>
+                  <!-- Row 3: Downspout Profile Dropdown -->
+                  <div class="gutter-inline-field-row">
+                    <label class="gutter-inline-label" for="gutterDsTypeSelect">Downspout Profile &amp; Construction:</label>
                     <select id="gutterDsTypeSelect" class="gutter-select">
                       <option value="Plain round">Plain Round (Architectural Smooth)</option>
                       <option value="Corrugated round">Corrugated Round</option>
@@ -1897,107 +1793,131 @@
                       <option value="Corrugated rectangular">Corrugated Rectangular (Residential K-Style)</option>
                     </select>
                   </div>
+
                 </div>
 
-                <!-- Card 4: Sizing Recommendations & Hydraulic Capacity -->
-                <div class="fluent-card gutter-card gutter-results-card">
-                  <div class="gutter-card-header">
-                    <div class="gutter-card-title-group">
-                      <span class="gutter-card-icon">⚡</span>
-                      <h4 class="gutter-card-title">Sizing Results &amp; Code Compliance</h4>
-                    </div>
-                    <span class="gutter-code-badge pass" id="gutterCodePassBadge">✅ Meets IPC 1106.3</span>
+                <!-- Card 3: Minimum Sizing Results -->
+                <div class="fluent-card gutter-card gutter-summary-results-card">
+                  <div class="summary-result-row">
+                    <div class="summary-result-label">MINIMUM GUTTER SIZE :</div>
+                    <div class="summary-result-val" id="resGutterMinDims">4 in Width x 4 in Depth</div>
                   </div>
-
-                  <!-- Primary Results Grid -->
-                  <div class="gutter-results-grid">
-                    
-                    <!-- Result Box 1: Recommended Gutter -->
-                    <div class="result-box primary-result-box">
-                      <div class="result-box-header">
-                        <span class="result-tag">RECOMMENDED GUTTER</span>
-                        <span class="result-badge-product" id="resGutterModelBadge">NorthClad® GS 600</span>
-                      </div>
-                      <div class="result-primary-value" id="resGutterTitle">6″ Commercial Box Gutter</div>
-                      <div class="result-sub-detail">
-                        Min. Required Size: <strong id="resGutterMinDims">5″ Width × 5″ Depth</strong>
-                      </div>
-                      <div class="result-extra-notes" id="resGutterNotes">
-                        SMACNA empirical hydraulic capacity at M=1.0 ratio satisfied.
-                      </div>
-                    </div>
-
-                    <!-- Result Box 2: Recommended Downspouts -->
-                    <div class="result-box primary-result-box">
-                      <div class="result-box-header">
-                        <span class="result-tag">RECOMMENDED DOWNSPOUT</span>
-                        <span class="result-badge-product" id="resDsModelBadge">NorthClad® GS 44</span>
-                      </div>
-                      <div class="result-primary-value" id="resDsTitle">3″ × 4″ Plain Rectangular</div>
-                      <div class="result-sub-detail">
-                        Total Quantity: <strong id="resDsCount">4 Downspouts</strong> (<span id="resDsSpacing">30.0 ft</span> o.c.)
-                      </div>
-                      <div class="result-extra-notes" id="resDsNotes">
-                        Cross-sectional area: 12.0 sq. in. &gt; 7.0 sq. in. SMACNA minimum.
-                      </div>
-                    </div>
-
+                  <div class="summary-result-row">
+                    <div class="summary-result-label">MINIMUM DOWNSPOUT SIZE :</div>
+                    <div class="summary-result-val" id="resDsTitle">1.75 in x 2.25 in Rectangular</div>
                   </div>
+                  <div class="summary-result-row">
+                    <div class="summary-result-label">MINIMUM DOWNSPOUT COUNT :</div>
+                    <div class="summary-result-val-group">
+                      <div class="summary-result-val"><span id="resDsCount">( 4 ) Downspouts</span> (<span id="resDsSpacing">30.0 ft. o.c.</span>)</div>
+                      <div class="summary-result-subtext" id="resDsNotes">Cross-sectional area: 3.9 sq. in. (SMACNA min 7.0 sq. in. for commercial).</div>
+                    </div>
+                  </div>
+                </div>
 
-                  <!-- Hydraulic & Code Metrics Table -->
+                <!-- Card 4: Code / Standard Baseline Metrics Table -->
+                <div class="fluent-card gutter-card gutter-table-card">
                   <div class="gutter-metrics-table-wrap">
                     <table class="gutter-metrics-table">
                       <thead>
                         <tr>
-                          <th>Parameter</th>
-                          <th>Calculated Value</th>
-                          <th>Code / Standard Baseline</th>
-                          <th>Status</th>
+                          <th>PARAMETER</th>
+                          <th>CALCULATED VALUE</th>
+                          <th>CODE / STANDARD BASELINE</th>
+                          <th>STATUS</th>
                         </tr>
                       </thead>
                       <tbody>
                         <tr>
-                          <td><strong>Design Roof Area ($A_{eff}$)</strong></td>
+                          <td>Design Roof Area (A<sub>eff</sub>)</td>
                           <td id="tableValDesignArea">2,520 sq. ft.</td>
                           <td>Plan Area × Pitch Factor (SMACNA Table 1-1)</td>
                           <td><span class="metric-status ok">Calculated</span></td>
                         </tr>
                         <tr>
-                          <td><strong>Total Peak Runoff ($Q_{total}$)</strong></td>
-                          <td id="tableValPeakQ">86.4 GPM</td>
-                          <td>$Q = (A_{eff} \cdot I) / 96.15$ (Rational IPC)</td>
+                          <td>Total Peak Runoff (Q<sub>total</sub>)</td>
+                          <td id="tableValPeakQ">86.5 GPM</td>
+                          <td>Q = (A<sub>eff</sub> × I) / 96.15 (Rational IPC Formula)</td>
                           <td><span class="metric-status ok">Peak Flow</span></td>
                         </tr>
                         <tr>
-                          <td><strong>Area Served Per Downspout</strong></td>
+                          <td>Area Served Per Downspout</td>
                           <td id="tableValAreaPerDs">630 sq. ft.</td>
                           <td>Max Design Catchment per Leader</td>
                           <td><span class="metric-status ok">Balanced</span></td>
                         </tr>
                         <tr>
-                          <td><strong>Flow Rate Per Downspout ($Q_{ds}$)</strong></td>
+                          <td>Flow Rate Per Downspout (Q<sub>ds</sub>)</td>
                           <td id="tableValQPerDs">21.6 GPM</td>
-                          <td>IPC Table 1106.3 Leader Max: <span id="tableValIpcMaxQ">120 GPM</span></td>
-                          <td><span class="metric-status pass" id="tableStatusIpc">Pass (18% Cap)</span></td>
+                          <td>IPC Table 1106.3 Leader Max: <span id="tableValIpcMaxQ">23 GPM</span></td>
+                          <td><span class="metric-status pass" id="tableStatusIpc">Pass (94% Cap)</span></td>
                         </tr>
                         <tr>
-                          <td><strong>SMACNA Downspout Sizing Index</strong></td>
-                          <td id="tableValDsIndex">1.75</td>
+                          <td>SMACNA Downspout Sizing Index</td>
+                          <td id="tableValDsIndex">2.33</td>
                           <td>Ratio vs. Base Downspout Area Matrix</td>
                           <td><span class="metric-status ok">Satisfied</span></td>
                         </tr>
                         <tr>
-                          <td><strong>Downspout Spacing Limit</strong></td>
+                          <td>Downspout Spacing Limit</td>
                           <td id="tableValDsSpacing">30.0 ft</td>
-                          <td>SMACNA Limit: &le; 50.0 ft between leaders</td>
+                          <td>SMACNA Limit: ≤ 50.0 ft between leaders</td>
                           <td><span class="metric-status pass">Compliant</span></td>
                         </tr>
                       </tbody>
                     </table>
                   </div>
 
+                  <!-- Yellow Box Area: Applicable Codes & Designer Disclaimer -->
+                  <div class="gutter-code-notes-block">
+                    <div class="code-titles-row">
+                      <span class="code-titles-label">Applicable Codes:</span>
+                      <span class="code-titles-text">
+                        <strong>2024 / 2021 / 2018 IPC</strong> (Chapter 11, Section 1106, Tables 1106.2 &amp; 1106.3) &bull; 
+                        <strong>2024 / 2021 / 2018 IBC</strong> (Section 1503.4 Roof Drainage) &bull; 
+                        <strong>SMACNA ASMM</strong> (7th Edition, Chapter 1, Table 1-1) &bull; 
+                        <strong>NOAA Atlas 14</strong> (100-Yr &amp; 10-Yr 1-Hour Rainfall)
+                      </span>
+                    </div>
+                    <div class="code-disclaimer-row">
+                      <span class="disclaimer-badge">Disclaimer</span>
+                      <span class="disclaimer-text">
+                        This calculator is provided for <strong>architectural Basis of Design (BOD) preliminary schematic sizing and layout intent only</strong>. Actual gutter dimensions, leader routing, secondary emergency overflow scuppers, and final downspout count shall be engineered, confirmed, and stamped by the project's licensed Professional Plumbing Designer / Mechanical Engineer in accordance with local jurisdictional codes and site-specific civil storm water management criteria.
+                      </span>
+                    </div>
+                  </div>
                 </div>
 
+              </div>
+
+              <!-- RIGHT COLUMN: Interactive Roof Footprint Diagram & Inspector -->
+              <div class="gutter-diagram-col">
+                <div class="fluent-card gutter-card gutter-diagram-card">
+                  
+                  <!-- SVG Diagram Stage (Rotated 90°: Portrait Orientation) -->
+                  <div class="gutter-svg-container" id="gutterSvgContainer">
+                    <svg id="gutterRoofSvg" class="gutter-roof-svg" viewBox="0 0 540 680" preserveAspectRatio="xMidYMid meet">
+                      <!-- Rendered dynamically -->
+                    </svg>
+                  </div>
+
+                  <!-- Diagram Legend -->
+                  <div class="gutter-diagram-legend" id="gutterDiagramLegend">
+                    <span class="legend-item"><span class="legend-swatch roof-swatch"></span> Roof Surface</span>
+                    <span class="legend-item"><span class="legend-swatch ridge-swatch"></span> Ridge Line</span>
+                    <span class="legend-item"><span class="legend-swatch gutter-swatch"></span> Gutter Eave ( <span id="legGutterLen">120 ft</span> )</span>
+                    <span class="legend-item"><span class="legend-swatch ds-swatch"></span> Downspouts ( <span id="legDsCount">4 DS</span> )</span>
+                    <span class="legend-item"><span class="legend-swatch flow-swatch"></span> Drainage Flow</span>
+                  </div>
+
+                  <!-- Active Downspout Inspector Chip -->
+                  <div id="gutterDsInspector" class="gutter-ds-inspector">
+                    <div class="inspector-text" id="gutterDsInspectorText">
+                      <strong>DS 1 (West / Left Eave):</strong> Tributary Drainage Catchment = <strong>630 sq. ft.</strong> | Peak Runoff = <strong>21.6 GPM</strong> | Sized for <strong>1.75″ × 2.25″ Rectangular</strong>
+                    </div>
+                  </div>
+
+                </div>
               </div>
 
             </div>
@@ -2091,6 +2011,6 @@
   <div id="toastNotification" class="win-toast" role="status" aria-live="polite"></div>
 
   <!-- Application Script -->
-  <script src="app.js?v=55"></script>
+  <script src="app.js?v=59"></script>
 </body>
 </html>

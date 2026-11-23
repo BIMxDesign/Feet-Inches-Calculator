@@ -7010,12 +7010,12 @@ const RevitFormula = {
 /* ==================================================== */
 /* GUTTER & DOWNSPOUT SIZING CALCULATOR MODULE          */
 /* SMACNA ASMM & IBC 1503 / IPC Chapter 11 Compliant    */
-/* Reference: NorthClad Gutter Sizing & ICC Code        */
+/* Reference: SMACNA ASMM 7th Ed. & IPC Chapter 11      */
 /* ==================================================== */
 const GutterCalculator = {
   initialized: false,
 
-  // 76 US Cities with 10-Yr / 100-Yr Rainfall Intensities and Drainable Areas (from NorthClad / NOAA)
+  // 76 US Cities with 10-Yr / 100-Yr Rainfall Intensities and Drainable Areas (from NOAA Atlas 14 / IPC Ch. 11)
   // [CityStateName, I_10 (in/hr), I_100 (in/hr), Area_10 (sq ft), Area_100 (sq ft)]
   LOCATIONS: [
     ["Washington -- Seattle", 2.1, 3.3, 570, 360],
@@ -7427,45 +7427,45 @@ const GutterCalculator = {
     // 6. Gutter Model Recommendation
     let recGutterModel = '', recGutterTitle = '', recGutterNotes = '';
     if (minGutterWidth <= 5 && minGutterDepth <= 6) {
-      recGutterModel = 'NorthClad® GS 600';
+      recGutterModel = 'Standard Commercial Box';
       recGutterTitle = '6″ Commercial Box Gutter';
-      recGutterNotes = `6″W × 5″D continuous box profile (16″ coil width). Exceeds minimum required ${minGutterWidth}″ × ${minGutterDepth}″.`;
+      recGutterNotes = `6″W × 5″D continuous box profile (16″ girth). Exceeds minimum required ${minGutterWidth}″ × ${minGutterDepth}″.`;
     } else if (minGutterWidth <= 6 && minGutterDepth <= 6.5) {
-      recGutterModel = 'NorthClad® GS 700';
+      recGutterModel = 'High-Capacity Box';
       recGutterTitle = '7″ High-Capacity Box Gutter';
-      recGutterNotes = `6″W × 6.5″D continuous box profile (20.875″ coil width). Handles heavy commercial runoff capacity.`;
+      recGutterNotes = `6″W × 6.5″D continuous box profile (21″ girth). Handles heavy commercial runoff capacity.`;
     } else {
       recGutterModel = 'Custom Heavy Box';
       recGutterTitle = `${Math.max(7, minGutterWidth)}″ Commercial Box Gutter`;
       recGutterNotes = `Custom commercial box profile with expansion joints. Standard profiles insufficient for this design area.`;
     }
 
-    // 7. Downspout Sizing Recommendation (NorthClad Matrix)
+    // 7. Downspout Sizing Recommendation (SMACNA / IPC Table 1106.3 Matrix)
     let recDsSize = '', recDsModel = '', recDsNotes = '', dsAreaInches = 0, ipcMaxFlowGpm = 120;
     if (dsType === 'Plain round') {
       if (minDsSize <= 5.94) {
         recDsSize = '3″ dia. Plain Round';
-        recDsModel = 'NorthClad® GS 44';
+        recDsModel = 'Architectural Round Leader';
         dsAreaInches = 7.1;
         ipcMaxFlowGpm = 92;
       } else if (minDsSize <= 11.04) {
         recDsSize = '4″ dia. Plain Round';
-        recDsModel = 'NorthClad® GS 44';
+        recDsModel = 'Commercial Round Leader';
         dsAreaInches = 12.6;
         ipcMaxFlowGpm = 192;
       } else if (minDsSize <= 17.71) {
         recDsSize = '5″ dia. Plain Round';
-        recDsModel = 'NorthClad® GS 56';
+        recDsModel = 'Heavy Commercial Leader';
         dsAreaInches = 19.6;
         ipcMaxFlowGpm = 360;
       } else if (minDsSize <= 26.95) {
         recDsSize = '6″ dia. Plain Round';
-        recDsModel = 'NorthClad® GS 56';
+        recDsModel = 'Industrial Round Leader';
         dsAreaInches = 28.3;
         ipcMaxFlowGpm = 563;
       } else {
         recDsSize = '8″ dia. Plain Round';
-        recDsModel = 'Schedule 40 DS';
+        recDsModel = 'Schedule 40 Leader';
         dsAreaInches = 50.3;
         ipcMaxFlowGpm = 1208;
       }
@@ -7494,27 +7494,27 @@ const GutterCalculator = {
     } else if (dsType === 'Plain rectangular') {
       if (minDsSize <= 3.00) {
         recDsSize = '1.75″ × 2.25″ Rectangular';
-        recDsModel = 'NorthClad® GS 44';
+        recDsModel = 'Standard Commercial Leader';
         dsAreaInches = 3.9;
         ipcMaxFlowGpm = 23;
       } else if (minDsSize <= 4.80) {
         recDsSize = '2″ × 3″ Commercial Rect.';
-        recDsModel = 'NorthClad® GS 44';
+        recDsModel = 'Standard Commercial Leader';
         dsAreaInches = 6.0;
         ipcMaxFlowGpm = 44;
       } else if (minDsSize <= 10.31) {
         recDsSize = '3″ × 4″ Commercial Rect.';
-        recDsModel = 'NorthClad® GS 44';
+        recDsModel = 'Standard Commercial Leader';
         dsAreaInches = 12.0;
         ipcMaxFlowGpm = 120;
       } else if (minDsSize <= 15.75) {
         recDsSize = '3.75″ × 4.75″ Heavy Rect.';
-        recDsModel = 'NorthClad® GS 56';
+        recDsModel = 'Heavy Commercial Leader';
         dsAreaInches = 17.8;
         ipcMaxFlowGpm = 170;
       } else {
         recDsSize = '4″ × 6″ Industrial Rect.';
-        recDsModel = 'NorthClad® GS 56';
+        recDsModel = 'Industrial Commercial Leader';
         dsAreaInches = 24.0;
         ipcMaxFlowGpm = 330;
       }
@@ -7522,22 +7522,22 @@ const GutterCalculator = {
       // Corrugated rectangular
       if (minDsSize <= 3.00) {
         recDsSize = '1.75″ × 2.25″';
-        recDsModel = 'Residential DS';
+        recDsModel = 'Residential Leader';
         dsAreaInches = 3.9;
         ipcMaxFlowGpm = 23;
       } else if (minDsSize <= 6.38) {
         recDsSize = '2.37″ × 3.25″';
-        recDsModel = 'Residential DS';
+        recDsModel = 'Residential Leader';
         dsAreaInches = 7.7;
         ipcMaxFlowGpm = 58;
       } else if (minDsSize <= 10.00) {
         recDsSize = '2.75″ × 4.25″';
-        recDsModel = 'Standard Commercial';
+        recDsModel = 'Standard Commercial Leader';
         dsAreaInches = 11.7;
         ipcMaxFlowGpm = 120;
       } else {
         recDsSize = '3.75″ × 5″';
-        recDsModel = 'Heavy Commercial';
+        recDsModel = 'Heavy Commercial Leader';
         dsAreaInches = 18.75;
         ipcMaxFlowGpm = 170;
       }
@@ -7587,6 +7587,9 @@ const GutterCalculator = {
       pitchFactorText.innerHTML = `SMACNA Multiplier: <strong>${r.pitchFactor.toFixed(2)}</strong> (${r.pitchText})`;
     }
 
+    const pitchMultVal = document.getElementById('gutterPitchMultVal');
+    if (pitchMultVal) pitchMultVal.textContent = r.pitchFactor.toFixed(2);
+
     const planAreaVal = document.getElementById('gutterPlanAreaVal');
     if (planAreaVal) planAreaVal.textContent = `${Math.round(r.planArea).toLocaleString()} sq. ft.`;
 
@@ -7601,7 +7604,7 @@ const GutterCalculator = {
     if (resGutterTitle) resGutterTitle.textContent = r.recGutterTitle;
 
     const resGutterMinDims = document.getElementById('resGutterMinDims');
-    if (resGutterMinDims) resGutterMinDims.textContent = `${r.minGutterWidth}″ Width × ${r.minGutterDepth}″ Depth`;
+    if (resGutterMinDims) resGutterMinDims.textContent = `${r.minGutterWidth} in Width x ${r.minGutterDepth} in Depth`;
 
     const resGutterNotes = document.getElementById('resGutterNotes');
     if (resGutterNotes) resGutterNotes.textContent = r.recGutterNotes;
@@ -7614,10 +7617,10 @@ const GutterCalculator = {
     if (resDsTitle) resDsTitle.textContent = r.recDsSize;
 
     const resDsCount = document.getElementById('resDsCount');
-    if (resDsCount) resDsCount.textContent = `${r.minDsCount} Downspouts`;
+    if (resDsCount) resDsCount.textContent = `( ${r.minDsCount} ) Downspouts`;
 
     const resDsSpacing = document.getElementById('resDsSpacing');
-    if (resDsSpacing) resDsSpacing.textContent = `${r.effectiveSpacing} ft`;
+    if (resDsSpacing) resDsSpacing.textContent = `${r.effectiveSpacing} ft. o.c.`;
 
     const resDsNotes = document.getElementById('resDsNotes');
     if (resDsNotes) resDsNotes.textContent = r.recDsNotes;
@@ -8016,7 +8019,7 @@ const GutterCalculator = {
         const inspector = document.getElementById('gutterDsInspectorText');
         if (inspector) {
           inspector.innerHTML = `
-            <strong>${dsName}:</strong> Tributary Drainage Catchment = <strong>${Math.round(r.areaPerDsActual).toLocaleString()} sq. ft.</strong> | Peak Runoff = <strong>${r.flowPerDsGpm.toFixed(1)} GPM</strong> | Sized for <strong>${r.recDsSize}</strong> (${r.recDsModel}).
+            <strong>${dsName}:</strong> Tributary Drainage Catchment = <strong>${Math.round(r.areaPerDsActual).toLocaleString()} sq. ft.</strong> | Peak Runoff = <strong>${r.flowPerDsGpm.toFixed(1)} GPM</strong> | Sized for <strong>${r.recDsSize}</strong>
           `;
         }
       };
@@ -8137,23 +8140,23 @@ Code Status:           ${r.isIpcPass ? 'PASS - Meets IPC Table 1106.3' : 'EXCEED
         </table>
       </div>
 
-      <!-- NorthClad Continuous Commercial Systems -->
+      <!-- Standard Commercial Systems -->
       <div class="modal-code-section">
-        <h4>3. NorthClad® Continuous Roll-Formed Gutter Series (GS Series)</h4>
+        <h4>3. Standard Commercial Box Gutter &amp; Downspout Profiles (SMACNA ASMM)</h4>
         <table class="modal-code-table">
           <thead>
             <tr>
-              <th>Series Model</th>
+              <th>Profile Class</th>
               <th>Dimensions (W × D)</th>
-              <th>Coil Width</th>
+              <th>Girth / Section</th>
               <th>Profile Features</th>
             </tr>
           </thead>
           <tbody>
-            <tr><td><strong>NorthClad® GS 600</strong></td><td>6″ Wide × 5″ Tall</td><td>16.0″ Coil</td><td>Continuous roll-formed commercial box gutter. Hidden heavy-duty brackets.</td></tr>
-            <tr><td><strong>NorthClad® GS 700</strong></td><td>6″ Wide × 6.5″ Tall</td><td>20.875″ Coil</td><td>High-capacity commercial box gutter for larger roof catchment areas.</td></tr>
-            <tr><td><strong>NorthClad® GS 44 DS</strong></td><td>4″ × 4″ Square Downspout</td><td>16.0 sq. in.</td><td>Commercial architectural smooth square leader. High discharge rate.</td></tr>
-            <tr><td><strong>NorthClad® GS 56 DS</strong></td><td>5″ × 6″ Rectangular DS</td><td>30.0 sq. in.</td><td>Heavy-duty commercial downspout for GS 700 and industrial applications.</td></tr>
+            <tr><td><strong>6″ Commercial Box Gutter</strong></td><td>6″ Wide × 5″ Tall</td><td>16.0″ Girth</td><td>Continuous commercial box gutter (SMACNA ASMM Fig. 1-2). Hidden heavy-duty brackets.</td></tr>
+            <tr><td><strong>7″ High-Capacity Box Gutter</strong></td><td>6″ Wide × 6.5″ Tall</td><td>21.0″ Girth</td><td>High-capacity commercial box gutter for larger roof catchment areas.</td></tr>
+            <tr><td><strong>4″ × 4″ Square Downspout</strong></td><td>4″ × 4″ Square Downspout</td><td>16.0 sq. in.</td><td>Commercial architectural smooth square leader. High discharge rate.</td></tr>
+            <tr><td><strong>5″ × 6″ Rectangular DS</strong></td><td>5″ × 6″ Rectangular DS</td><td>30.0 sq. in.</td><td>Heavy-duty commercial downspout for industrial and high-volume applications.</td></tr>
           </tbody>
         </table>
       </div>
