@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wincalc-architect-v78';
+const CACHE_NAME = 'wincalc-architect-v80';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
