@@ -2798,34 +2798,41 @@ const ObjectCounter = {
     this.fileInput = document.getElementById('counterImageInput');
 
     // File Upload Handlers
-    document.getElementById('counterUploadBtn')?.addEventListener('click', () => {
-      this.fileInput?.click();
-    });
-
     this.fileInput?.addEventListener('change', (e) => {
       const file = e.target.files?.[0];
       if (file) this.loadFile(file);
     });
 
-    // Drag & Drop Handlers on Drop Zone
+    // Drag & Drop Handlers on Drop Zone + Click to Upload when empty
     const dropZone = document.getElementById('counterDropZone');
     if (dropZone) {
+      dropZone.addEventListener('click', (e) => {
+        // If clicking anywhere in drop zone when no image is loaded, open file picker
+        if (!this.currentImage) {
+          this.fileInput?.click();
+        }
+      });
       dropZone.addEventListener('dragover', (e) => {
         e.preventDefault();
-        dropZone.style.borderColor = 'var(--accent-color)';
+        dropZone.classList.add('drag-over');
       });
       dropZone.addEventListener('dragleave', () => {
-        dropZone.style.borderColor = '';
+        dropZone.classList.remove('drag-over');
       });
       dropZone.addEventListener('drop', (e) => {
         e.preventDefault();
-        dropZone.style.borderColor = '';
+        dropZone.classList.remove('drag-over');
         const file = e.dataTransfer.files?.[0];
         if (file && file.type.startsWith('image/')) {
           this.loadFile(file);
         }
       });
     }
+
+    // Remove Photo Button
+    document.getElementById('counterRemovePhotoBtn')?.addEventListener('click', () => {
+      this.removePhoto();
+    });
 
     // Mode Buttons (Add / Remove)
     document.getElementById('counterAddModeBtn')?.addEventListener('click', () => {
@@ -3002,6 +3009,26 @@ const ObjectCounter = {
     });
   },
 
+  removePhoto() {
+    this.currentImage = null;
+    this.imageWidth = 0;
+    this.imageHeight = 0;
+    this.tags = [];
+    if (this.fileInput) this.fileInput.value = '';
+    if (this.canvas) {
+      this.canvas.style.display = 'none';
+      if (this.ctx) this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    }
+    if (this.emptyState) this.emptyState.style.display = 'flex';
+    document.getElementById('counterDropZone')?.classList.remove('has-image');
+    this.render();
+    this.updateUI();
+    if (this.statusMsg) {
+      this.statusMsg.textContent = 'Ready. Click on the drop zone or drag & drop a photo to start.';
+    }
+    showToast('Photo removed');
+  },
+
   setMode(mode) {
     this.activeMode = mode;
     document.getElementById('counterAddModeBtn')?.classList.toggle('active', mode === 'add');
@@ -3027,6 +3054,8 @@ const ObjectCounter = {
         this.imageHeight = img.naturalHeight || img.height;
         this.tags = [];
         if (this.emptyState) this.emptyState.style.display = 'none';
+        if (this.canvas) this.canvas.style.display = 'block';
+        document.getElementById('counterDropZone')?.classList.add('has-image');
 
         // Auto-estimate default object diameter based on image resolution
         const autoRadius = Math.max(12, Math.min(50, Math.round(Math.min(this.imageWidth, this.imageHeight) / 30)));
@@ -3824,6 +3853,19 @@ const ObjectCounter = {
       this.totalDisplay.textContent = String(total);
     }
 
+    const removeBtn = document.getElementById('counterRemovePhotoBtn');
+    if (removeBtn) {
+      removeBtn.disabled = !this.currentImage;
+      removeBtn.style.opacity = this.currentImage ? '1' : '0.5';
+      removeBtn.style.cursor = this.currentImage ? 'pointer' : 'not-allowed';
+    }
+    const exportBtn = document.getElementById('counterExportImageBtn');
+    if (exportBtn) {
+      exportBtn.disabled = !this.currentImage;
+      exportBtn.style.opacity = this.currentImage ? '1' : '0.5';
+      exportBtn.style.cursor = this.currentImage ? 'pointer' : 'not-allowed';
+    }
+
     // Breakdown per tag color
     const colorCounts = {};
     this.tags.forEach(t => {
@@ -4025,7 +4067,9 @@ function switchMode(modeKey) {
       ObjectCounter.init();
       ObjectCounter.render();
     } else if (modeKey === 'gutter-calculator') {
-      GutterCalculator.init();
+      if (typeof GutterCalculator !== 'undefined' && GutterCalculator.init) {
+        GutterCalculator.init();
+      }
     } else if (modeKey === 'revit-formula') {
       RevitFormula.init();
     }
@@ -4153,6 +4197,9 @@ document.addEventListener('DOMContentLoaded', () => {
   HistoryManager.init();
   MemoryManager.init();
   ObjectCounter.init();
+  if (typeof GutterCalculator !== 'undefined' && GutterCalculator.init) {
+    GutterCalculator.init();
+  }
 
   // Restore Last Visited Mode / Calculator Page on Startup
   const lastMode = AppState.currentMode || 'standard';
@@ -6901,7 +6948,7 @@ const RevitFormula = {
 /* SMACNA ASMM & IBC 1503 / IPC Chapter 11 Compliant    */
 /* Reference: SMACNA ASMM 7th Ed. & IPC Chapter 11      */
 /* ==================================================== */
-const GutterCalculator = {
+var GutterCalculator = {
   initialized: false,
 
   // 76 US Cities with 10-Yr / 100-Yr Rainfall Intensities and Drainable Areas (from NOAA Atlas 14 / IPC Ch. 11)
@@ -7010,6 +7057,9 @@ const GutterCalculator = {
   results: {},
 
   init() {
+    const citySelect = document.getElementById('gutterCitySelect');
+    if (!citySelect) return;
+
     if (this.initialized) {
       this.updateAll();
       return;
@@ -7020,12 +7070,10 @@ const GutterCalculator = {
     this.LOCATIONS.sort((a, b) => a[0].localeCompare(b[0]));
 
     // Populate City Select
-    const citySelect = document.getElementById('gutterCitySelect');
-    if (citySelect) {
-      citySelect.innerHTML = `
-        ${this.LOCATIONS.map((loc, idx) => `<option value="${idx}">${loc[0]} (${loc[2]}″ 100-yr / ${loc[1]}″ 10-yr)</option>`).join('')}
-        <option value="__custom__">Custom Rainfall Intensity...</option>
-      `;
+    citySelect.innerHTML = `
+      ${this.LOCATIONS.map((loc, idx) => `<option value="${idx}">${loc[0]} (${loc[2]}″ 100-yr / ${loc[1]}″ 10-yr)</option>`).join('')}
+      <option value="__custom__">Custom Rainfall Intensity...</option>
+    `;
 
       // Always show last selected city (restored from localStorage)
       const savedCity = localStorage.getItem('gutter_last_selected_city');
@@ -7075,7 +7123,6 @@ const GutterCalculator = {
         }
         this.updateAll();
       });
-    }
 
     // Custom Intensity
     const customIntInput = document.getElementById('gutterCustomIntensityInput');

@@ -16,7 +16,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
 
   <!-- Windows 11 Fluent Stylesheet -->
-  <link rel="stylesheet" href="style.css?v=67">
+  <link rel="stylesheet" href="style.css?v=74">
 </head>
 <body data-theme="light">
 
@@ -946,13 +946,8 @@
 
               <!-- Toolbar: File Upload & Manual Tag Actions -->
               <div class="counter-toolbar">
-                <div class="counter-tools-left">
-                  <!-- File Upload Button & Hidden Input -->
-                  <input type="file" id="counterImageInput" accept="image/*" style="display: none;">
-                  <button type="button" id="counterUploadBtn" class="btn-counter-primary">
-                    Upload Photo / Plan
-                  </button>
-                </div>
+                <!-- Hidden File Input triggered by clicking the drop/upload area -->
+                <input type="file" id="counterImageInput" accept="image/*" style="display: none;">
 
                 <div class="counter-tools-right">
                   <!-- Add Tag Mode Button (also allows dragging existing tags) -->
@@ -978,15 +973,6 @@
                   <span id="counterObjSizeVal" class="tuning-val">38px</span>
                 </div>
                 <div class="tuning-item">
-                  <label for="counterTagSize" class="tuning-label">Tag Size:</label>
-                  <select id="counterTagSize" class="fluent-select tuning-select">
-                    <option value="auto" selected>Auto Fit (0.4×)</option>
-                    <option value="small">Small (7px)</option>
-                    <option value="medium">Medium (11px)</option>
-                    <option value="large">Large (16px)</option>
-                  </select>
-                </div>
-                <div class="tuning-item">
                   <label class="tuning-label">Tag Color:</label>
                   <div class="color-palette">
                     <button type="button" class="color-dot active" data-color="#ef4444" style="background:#ef4444;" title="Red"></button>
@@ -1007,12 +993,12 @@
               <!-- Interactive Canvas Workspace with Drag & Drop -->
               <div class="counter-canvas-container" id="counterDropZone">
                 <div class="canvas-scroll-wrap">
-                  <canvas id="counterDisplayCanvas" width="900" height="520"></canvas>
+                  <canvas id="counterDisplayCanvas" width="900" height="520" style="display: none;"></canvas>
                 </div>
 
                 <!-- Empty state placeholder when no image is loaded -->
                 <div class="counter-empty-placeholder" id="counterEmptyState">
-                  <h4>Drag &amp; Drop Photo Here or Upload</h4>
+                  <h4>Drag &amp; Drop Photo Here or Click to Upload</h4>
                 </div>
               </div>
 
@@ -1022,6 +1008,9 @@
                   <span id="counterStatusMsg" class="counter-status-text">Ready. Upload photo to start manual counting.</span>
                 </div>
                 <div class="counter-footer-right">
+                  <button type="button" id="counterRemovePhotoBtn" class="btn-counter-secondary" title="Remove the current photo and start over">
+                    Remove Photo
+                  </button>
                   <button type="button" id="counterExportImageBtn" class="btn-counter-secondary" title="Download image with numbered tags burned in">
                     Save Marked Image
                   </button>
@@ -1550,7 +1539,82 @@
                   <div class="gutter-inline-field-row">
                     <label class="gutter-inline-label" for="gutterCitySelect">State / City :</label>
                     <select id="gutterCitySelect" class="gutter-select">
-                      <!-- Populated dynamically with all 76 cities + Custom option -->
+                      <option value="0">Alabama -- Birmingham (10.1″ 100-yr / 7.5″ 10-yr)</option>
+                      <option value="1">Alabama -- Mobile (10.8″ 100-yr / 8.2″ 10-yr)</option>
+                      <option value="2">Alaska -- Fairbanks (3.8″ 100-yr / 2.1″ 10-yr)</option>
+                      <option value="3">Alaska -- Juneau (2.3″ 100-yr / 1.7″ 10-yr)</option>
+                      <option value="4">Arizona -- Pheonix (8.8″ 100-yr / 5.6″ 10-yr)</option>
+                      <option value="5">Arizona -- Tucson (9.1″ 100-yr / 6.1″ 10-yr)</option>
+                      <option value="6">Arkansas -- Bentonville (10.2″ 100-yr / 7.4″ 10-yr)</option>
+                      <option value="7">Arkansas -- Little Rock (10″ 100-yr / 7.4″ 10-yr)</option>
+                      <option value="8">California -- Los Angeles (6.7″ 100-yr / 4.9″ 10-yr)</option>
+                      <option value="9">California -- Sacramento (3.9″ 100-yr / 2.5″ 10-yr)</option>
+                      <option value="10">California -- San Diego (3.1″ 100-yr / 2.2″ 10-yr)</option>
+                      <option value="11">California -- San Francisco (3.7″ 100-yr / 2.7″ 10-yr)</option>
+                      <option value="12">Colorado -- Boulder (9.4″ 100-yr / 6.4″ 10-yr)</option>
+                      <option value="13">Colorado -- Denver (9.1″ 100-yr / 5.7″ 10-yr)</option>
+                      <option value="14">Connecticut -- Hartford (8.7″ 100-yr / 6.2″ 10-yr)</option>
+                      <option value="15">District of Columbia (9.7″ 100-yr / 7.1″ 10-yr)</option>
+                      <option value="16">Florida -- Jacksonville (10.1″ 100-yr / 7.9″ 10-yr)</option>
+                      <option value="17">Florida -- Miami (9.8″ 100-yr / 7.7″ 10-yr)</option>
+                      <option value="18">Florida -- Tampa (10.8″ 100-yr / 8.3″ 10-yr)</option>
+                      <option value="19">Georgia -- Atlanta (9.9″ 100-yr / 7.3″ 10-yr)</option>
+                      <option value="20">Hawaii -- Hilo (19.2″ 100-yr / 17.4″ 10-yr)</option>
+                      <option value="21">Hawaii -- Honolulu (12″ 100-yr / 8.7″ 10-yr)</option>
+                      <option value="22">Hawaii -- Kahului (12″ 100-yr / 7″ 10-yr)</option>
+                      <option value="23">Hawaii -- Lihue (14.4″ 100-yr / 10.4″ 10-yr)</option>
+                      <option value="24">Idaho -- Boise (3.3″ 100-yr / 1.8″ 10-yr)</option>
+                      <option value="25">Illinois -- Chicago (9.3″ 100-yr / 6.8″ 10-yr)</option>
+                      <option value="26">Indiana -- Indianapolis (9.4″ 100-yr / 6.8″ 10-yr)</option>
+                      <option value="27">Iowa -- Des Moines (10.3″ 100-yr / 7.3″ 10-yr)</option>
+                      <option value="28">Kansas -- Wichita (10.5″ 100-yr / 7.5″ 10-yr)</option>
+                      <option value="29">Kentucky -- Louisville (9.4″ 100-yr / 6.9″ 10-yr)</option>
+                      <option value="30">Louisiana -- New Orleans (10.9″ 100-yr / 8.3″ 10-yr)</option>
+                      <option value="31">Maine -- Portland (7.6″ 100-yr / 5.4″ 10-yr)</option>
+                      <option value="32">Maryland -- Baltimore (9.7″ 100-yr / 7.1″ 10-yr)</option>
+                      <option value="33">Massachusetts -- Boston (7.2″ 100-yr / 5.3″ 10-yr)</option>
+                      <option value="34">Michigan -- Detroit (8.9″ 100-yr / 6.4″ 10-yr)</option>
+                      <option value="35">Minnesota -- Minneapolis (10″ 100-yr / 7″ 10-yr)</option>
+                      <option value="36">Missouri -- Kansas City (10.4″ 100-yr / 7.4″ 10-yr)</option>
+                      <option value="37">Missouri -- Saint Louis (9.9″ 100-yr / 7.1″ 10-yr)</option>
+                      <option value="38">Montana -- Helena (3.1″ 100-yr / 1.8″ 10-yr)</option>
+                      <option value="39">Montana -- Missoula (2.4″ 100-yr / 1.8″ 10-yr)</option>
+                      <option value="40">Nebraska -- Omaha (10.5″ 100-yr / 7.4″ 10-yr)</option>
+                      <option value="41">Nevada -- Las Vegas (5.2″ 100-yr / 2.1″ 10-yr)</option>
+                      <option value="42">Nevada -- Reno (4.5″ 100-yr / 2.3″ 10-yr)</option>
+                      <option value="43">New Jersey -- Trenton (9.3″ 100-yr / 6.7″ 10-yr)</option>
+                      <option value="44">New Mexico -- Albuquerque (6.7″ 100-yr / 4″ 10-yr)</option>
+                      <option value="45">New Mexico -- Santa Fe (6.4″ 100-yr / 4.5″ 10-yr)</option>
+                      <option value="46">New York -- Albany (9.1″ 100-yr / 6.5″ 10-yr)</option>
+                      <option value="47">New York -- Buffalo (8.4″ 100-yr / 6″ 10-yr)</option>
+                      <option value="48">New York -- New York City (9.2″ 100-yr / 6.7″ 10-yr)</option>
+                      <option value="49">North Carolina -- Raleigh (9.8″ 100-yr / 7.3″ 10-yr)</option>
+                      <option value="50">North Dakota -- Bismark (9.8″ 100-yr / 6.6″ 10-yr)</option>
+                      <option value="51">Ohio -- Cincinnati (9.3″ 100-yr / 6.8″ 10-yr)</option>
+                      <option value="52">Ohio -- Cleveland (8.8″ 100-yr / 6.3″ 10-yr)</option>
+                      <option value="53">Oklahoma -- Oklahoma City (10.5″ 100-yr / 7.6″ 10-yr)</option>
+                      <option value="54">Oregon -- Baker (3.8″ 100-yr / 2.2″ 10-yr)</option>
+                      <option value="55">Oregon -- Portland (3″ 100-yr / 2.1″ 10-yr)</option>
+                      <option value="56">Pennsylvania -- Philadelphia (9.4″ 100-yr / 6.8″ 10-yr)</option>
+                      <option value="57">Pennsylvania -- Pittsburgh (8.8″ 100-yr / 6.4″ 10-yr)</option>
+                      <option value="58">Rhode Island -- Providence (7.8″ 100-yr / 5.6″ 10-yr)</option>
+                      <option value="59">South Carolina -- Charleston (9.4″ 100-yr / 7.2″ 10-yr)</option>
+                      <option value="60">Tennessee -- Knoxville (9″ 100-yr / 6.7″ 10-yr)</option>
+                      <option value="61">Tennessee -- Memphis (10″ 100-yr / 7.4″ 10-yr)</option>
+                      <option value="62">Texas -- Dallas (10.5″ 100-yr / 7.6″ 10-yr)</option>
+                      <option value="63">Texas -- Fort Worth (10.5″ 100-yr / 7.6″ 10-yr)</option>
+                      <option value="64">Texas -- Houston (10.8″ 100-yr / 8.2″ 10-yr)</option>
+                      <option value="65">Texas -- San Antonio (10.5″ 100-yr / 7.6″ 10-yr)</option>
+                      <option value="66">Utah -- Provo (5.2″ 100-yr / 3″ 10-yr)</option>
+                      <option value="67">Utah -- Salt Lake City (4.3″ 100-yr / 2.8″ 10-yr)</option>
+                      <option value="68">Virginia -- Norfolk (9.5″ 100-yr / 7.1″ 10-yr)</option>
+                      <option value="69" selected>Washington -- Seattle (3.3″ 100-yr / 2.1″ 10-yr)</option>
+                      <option value="70">Washington -- Spokane (3.5″ 100-yr / 2.1″ 10-yr)</option>
+                      <option value="71">West Virginia -- Parkersburg (9.1″ 100-yr / 6.6″ 10-yr)</option>
+                      <option value="72">Wisconsin -- Madison (9.5″ 100-yr / 6.8″ 10-yr)</option>
+                      <option value="73">Wisconsin -- Milwaukee (9.1″ 100-yr / 6.6″ 10-yr)</option>
+                      <option value="74">Wyoming -- Cheyenne (9.9″ 100-yr / 5.7″ 10-yr)</option>
+                      <option value="__custom__">Custom Rainfall Intensity...</option>
                     </select>
                   </div>
 
@@ -1911,6 +1975,6 @@
   <div id="toastNotification" class="win-toast" role="status" aria-live="polite"></div>
 
   <!-- Application Script -->
-  <script src="app.js?v=67"></script>
+  <script src="app.js?v=74"></script>
 </body>
 </html>

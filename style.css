@@ -134,7 +134,8 @@ body[data-theme="dark"] {
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: 944px; /* Reduced by 20% (1180px -> 944px) for centered Windows Fluent app display */
+  min-width: 224px; /* Reduced by 30% (320px -> 224px) */
+  max-width: 660px; /* Reduced by 30% (944px -> 660px) for centered Windows Fluent app display */
   height: 100vh;
   margin: 0 auto;
   background-color: var(--bg-shell);
@@ -145,7 +146,7 @@ body[data-theme="dark"] {
   border-right: 1px solid var(--border-subtle);
 }
 
-@media (max-width: 944px) {
+@media (max-width: 660px) {
   .window-shell {
     max-width: 100%;
     border-left: none;
@@ -475,7 +476,7 @@ body[data-theme="dark"] .drawer-item.active {
   height: 100%;
   background-color: var(--bg-stage);
   overflow: hidden;
-  min-width: 280px;
+  min-width: 196px; /* Reduced by 30% (280px -> 196px) */
 }
 
 .stage-header {
@@ -2631,15 +2632,27 @@ body[data-theme="dark"] .fraction-row.highlighted .frac-rule {
    OBJECT COUNTER (COUNT THINGS FROM PHOTOS / TAKEOFF)
    ========================================================================== */
 .object-counter-scroll {
-  padding: 12px 16px 24px 16px;
+  padding: 8px 14px 10px 14px;
   height: 100%;
-  overflow-y: auto;
+  max-height: 100%;
+  overflow-y: hidden; /* No vertical scroll bar on this page */
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
 }
 
 .counter-main-card {
   max-width: 900px;
+  width: 100%;
+  height: 100%;
   margin: 0 auto;
-  padding: 16px 18px;
+  padding: 12px 16px 10px 16px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-sizing: border-box;
+  flex: 1;
 }
 
 .counter-header-bar {
@@ -2737,10 +2750,10 @@ body[data-theme="dark"] .fraction-row.highlighted .frac-rule {
 .counter-toolbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   flex-wrap: wrap;
   gap: 10px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .counter-tools-left, .counter-tools-right {
@@ -2952,32 +2965,60 @@ body[data-theme="dark"] .fraction-row.highlighted .frac-rule {
 .counter-canvas-container {
   position: relative;
   width: 100%;
-  min-height: 420px;
-  background: #1e242c;
-  border: 1px solid var(--border-strong);
+  flex: 1; /* Automatically adjust the drag and drop photo area height */
+  min-height: 160px;
+  background: #f1f5f9; /* Light grey */
+  border: 2px dashed #94a3b8; /* Dashed border */
   border-radius: var(--radius-md);
   overflow: hidden;
-  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.25);
   display: flex;
   align-items: center;
   justify-content: center;
+  box-shadow: none;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  box-sizing: border-box;
+}
+
+body[data-theme="dark"] .counter-canvas-container {
+  background: #1c222c;
+  border-color: #475569;
+}
+
+.counter-canvas-container.has-image {
+  cursor: default;
+  border-style: solid;
+  border-width: 1px;
+  border-color: var(--border-strong);
+  background: #0f172a;
+}
+
+body[data-theme="dark"] .counter-canvas-container.has-image {
+  background: #0f172a;
+}
+
+.counter-canvas-container.drag-over {
+  border-color: var(--accent-color) !important;
+  background: rgba(0, 120, 212, 0.08) !important;
 }
 
 .canvas-scroll-wrap {
   width: 100%;
   height: 100%;
-  overflow: auto;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-  cursor: crosshair;
 }
 
 #counterDisplayCanvas {
   display: block;
   max-width: 100%;
+  max-height: 100%;
+  width: auto;
   height: auto;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+  object-fit: contain;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
 }
 
 .counter-empty-placeholder {
@@ -2986,29 +3027,30 @@ body[data-theme="dark"] .fraction-row.highlighted .frac-rule {
   left: 50%;
   transform: translate(-50%, -50%);
   text-align: center;
-  color: #94a3b8;
+  color: var(--text-secondary);
   max-width: 440px;
-  padding: 24px;
-  pointer-events: auto;
+  padding: 20px;
+  pointer-events: none;
+  user-select: none;
 }
 
 .counter-empty-placeholder .empty-icon {
-  font-size: 42px;
+  font-size: 36px;
   margin-bottom: 8px;
 }
 
 .counter-empty-placeholder h4 {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
-  color: #f1f5f9;
-  margin-bottom: 6px;
+  color: var(--text-primary);
+  margin-bottom: 4px;
 }
 
 .counter-empty-placeholder p {
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: #94a3b8;
-  margin-bottom: 14px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+  margin: 0;
 }
 
 .empty-quick-samples {
@@ -3042,10 +3084,11 @@ body[data-theme="dark"] .fraction-row.highlighted .frac-rule {
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 14px;
-  padding-top: 12px;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
   border-top: 1px solid var(--border-subtle);
+  flex-shrink: 0;
 }
 
 .counter-status-text {
@@ -4832,7 +4875,7 @@ body.dark-theme .diagram-param-input {
 .gutter-calc-scroll {
   width: 100%;
   height: 100%;
-  max-width: 1540px;
+  max-width: 1078px; /* Reduced by 30% (1540px -> 1078px) */
   margin: 0 auto;
   padding: 16px 24px 64px;
   box-sizing: border-box;
@@ -4881,7 +4924,7 @@ body.dark-theme .diagram-param-input {
 
 .gutter-hero-title-wrap {
   flex: 1;
-  min-width: 320px;
+  min-width: 224px; /* Reduced by 30% (320px -> 224px) */
 }
 
 .gutter-badge-row {
@@ -4933,7 +4976,7 @@ body.dark-theme .gutter-pill-tag {
   color: var(--text-secondary);
   margin: 0;
   line-height: 1.5;
-  max-width: 900px;
+  max-width: 630px; /* Reduced by 30% (900px -> 630px) */
 }
 
 .gutter-hero-actions {
@@ -4971,14 +5014,14 @@ body.dark-theme .btn-subtle-pill:hover {
 /* Two Column Grid: Inputs & Results on Left, Diagram on Right */
 .gutter-calc-grid {
   display: grid;
-  grid-template-columns: minmax(480px, 1.35fr) minmax(350px, 1fr);
+  grid-template-columns: minmax(336px, 1.35fr) minmax(245px, 1fr); /* Min-widths reduced by 30% (480px -> 336px, 350px -> 245px) */
   gap: 20px;
   align-items: start;
-  max-width: 1400px;
+  max-width: 980px; /* Reduced by 30% (1400px -> 980px) */
   margin: 0 auto;
 }
 
-@media (min-width: 961px) {
+@media (min-width: 673px) {
   .gutter-diagram-col {
     position: sticky;
     top: 16px;
@@ -4987,7 +5030,7 @@ body.dark-theme .btn-subtle-pill:hover {
 }
 
 /* Stacking Order: When there is not enough width, Interactive Map / Diagram MUST be at TOP of the page */
-@media (max-width: 960px) {
+@media (max-width: 672px) {
   .gutter-calc-grid {
     grid-template-columns: 1fr;
     gap: 16px;
@@ -4996,7 +5039,7 @@ body.dark-theme .btn-subtle-pill:hover {
     order: -1;
     grid-row: 1;
     position: static;
-    max-width: 580px;
+    max-width: 406px; /* Reduced by 30% (580px -> 406px) */
     width: 100%;
     margin: 0 auto;
   }
@@ -5007,7 +5050,7 @@ body.dark-theme .btn-subtle-pill:hover {
   }
 }
 
-@container guttercontainer (max-width: 860px) {
+@container guttercontainer (max-width: 602px) {
   .gutter-calc-grid {
     grid-template-columns: 1fr;
     gap: 16px;
@@ -5016,7 +5059,7 @@ body.dark-theme .btn-subtle-pill:hover {
     order: -1;
     grid-row: 1;
     position: static;
-    max-width: 580px;
+    max-width: 406px; /* Reduced by 30% (580px -> 406px) */
     width: 100%;
     margin: 0 auto;
   }
@@ -5027,9 +5070,10 @@ body.dark-theme .btn-subtle-pill:hover {
   }
 }
 
-/* Allow Window Shell to gracefully expand to 1440px for Gutter & Downspout Calculator on large displays */
+/* Allow Window Shell to gracefully expand to 1008px for Gutter & Downspout Calculator on large displays */
 body:has(#view-gutter-calculator.active) .window-shell {
-  max-width: 1440px;
+  max-width: 1008px; /* Reduced by 30% (1440px -> 1008px) */
+  min-width: 224px;
 }
 
 /* Hide History Toggle and Stage Header Right when on Gutter or Count Things */
@@ -5131,7 +5175,7 @@ body.dark-theme .gutter-header-badge {
   font-size: 12px;
   font-weight: 600;
   color: var(--text-secondary);
-  min-width: 165px;
+  min-width: 115px; /* Reduced by 30% (165px -> 115px) */
   flex-shrink: 0;
 }
 
@@ -5215,7 +5259,7 @@ body.dark-theme .gutter-input-compact:focus {
 }
 
 .gutter-pitch-input-group .gutter-inline-label {
-  min-width: 165px;
+  min-width: 115px; /* Reduced by 30% (165px -> 115px) */
   flex-shrink: 0;
 }
 
