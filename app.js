@@ -1846,8 +1846,10 @@ const RoofStairs = {
 
     const heroEl = document.getElementById('stairHeroResult');
     const subEl = document.getElementById('stairSubResult');
+    const slopeDeg = totalRunInches > 0 ? (Math.atan(totalRiseInches / totalRunInches) * 180 / Math.PI).toFixed(1) : '0.0';
+    const adaRampRunFit = MathEngine.toFeetInchesFraction(totalRiseInches * 12, 16); // 1:12 slope rule
     if (heroEl) heroEl.textContent = `${numRisers} Risers @ ${MathEngine.formatTotalInchesFrac(riserHeight, 16)}`;
-    if (subEl) subEl.textContent = `${numTreads} Treads @ ${targetTread}″ · Total Run: ${MathEngine.formatFeetInches(runFit)}`;
+    if (subEl) subEl.textContent = `${numTreads} Treads @ ${targetTread}″ · Run: ${MathEngine.formatFeetInches(runFit)} · Stair Slope: ${slopeDeg}° · ADA Ramp (1:12): ${MathEngine.formatFeetInches(adaRampRunFit)}`;
   }
 };
 
@@ -2785,6 +2787,12 @@ const ObjectCounter = {
   draggedTagIndex: -1,
   dragTagMoved: false,
   dragStartPos: null,
+  zoomScale: 1.0,
+  panX: 0,
+  panY: 0,
+  isPanning: false,
+  panStart: { x: 0, y: 0 },
+  panMoved: false,
 
   init() {
     if (this.isInitialized) return;
@@ -2850,31 +2858,71 @@ const ObjectCounter = {
       showToast('Cleared all tags');
     });
 
-    // Object Diameter Slider
+    // Object Diameter: Slider & Dropdown Synchronized
     const objSizeSlider = document.getElementById('counterObjSize');
     const objSizeVal = document.getElementById('counterObjSizeVal');
+    const objSizeSelect = document.getElementById('counterObjSizeSelect');
+
+    const updateDiameter = (diameter) => {
+      this.objectRadius = Math.round(diameter / 2);
+      if (objSizeSlider) objSizeSlider.value = diameter;
+      if (objSizeVal) objSizeVal.textContent = `${diameter}px`;
+      if (objSizeSelect) objSizeSelect.value = String(diameter);
+      this.render();
+    };
+
     objSizeSlider?.addEventListener('input', (e) => {
       const diameter = parseInt(e.target.value, 10);
-      this.objectRadius = Math.round(diameter / 2);
-      if (objSizeVal) objSizeVal.textContent = `${diameter}px`;
-      this.render();
+      updateDiameter(diameter);
     });
 
-    // Tag Size
-    document.getElementById('counterTagSize')?.addEventListener('change', (e) => {
-      this.tagSize = e.target.value;
-      this.render();
+    objSizeSelect?.addEventListener('change', (e) => {
+      const diameter = parseInt(e.target.value, 10);
+      updateDiameter(diameter);
     });
 
-    // Color Palette
+    // Tag Color: Palette Dots & Dropdown Synchronized
+    const colorSelect = document.getElementById('counterColorSelect');
+    const setColor = (hex) => {
+      this.tagColor = hex;
+      document.querySelectorAll('.color-dot').forEach(d => {
+        d.classList.toggle('active', (d.dataset.color || '').toLowerCase() === hex.toLowerCase());
+      });
+      if (colorSelect) colorSelect.value = hex;
+      this.render();
+    };
+
     document.querySelectorAll('.color-dot').forEach(dot => {
       dot.addEventListener('click', () => {
-        document.querySelectorAll('.color-dot').forEach(d => d.classList.remove('active'));
-        dot.classList.add('active');
-        this.tagColor = dot.dataset.color || '#ef4444';
-        this.render();
+        setColor(dot.dataset.color || '#ef4444');
       });
     });
+
+    colorSelect?.addEventListener('change', (e) => {
+      setColor(e.target.value);
+    });
+
+    // Zoom Controls: Buttons & Wheel Zoom
+    document.getElementById('counterZoomInBtn')?.addEventListener('click', () => {
+      this.setZoom(this.zoomScale * 1.25);
+    });
+    document.getElementById('counterZoomOutBtn')?.addEventListener('click', () => {
+      this.setZoom(this.zoomScale * 0.8);
+    });
+    document.getElementById('counterZoomResetBtn')?.addEventListener('click', () => {
+      this.resetZoom();
+    });
+
+    const dropZoneEl = document.getElementById('counterDropZone');
+    dropZoneEl?.addEventListener('wheel', (e) => {
+      if (!this.currentImage) return;
+      e.preventDefault();
+      const rect = dropZoneEl.getBoundingClientRect();
+      const focusX = e.clientX - rect.left - rect.width / 2;
+      const focusY = e.clientY - rect.top - rect.height / 2;
+      const factor = e.deltaY < 0 ? 1.15 : 0.87;
+      this.setZoom(this.zoomScale * factor, focusX, focusY);
+    }, { passive: false });
 
     // Show Numbers Checkbox
     document.getElementById('counterShowNumbers')?.addEventListener('change', (e) => {
@@ -2911,6 +2959,15 @@ const ObjectCounter = {
           this.render();
           return;
         }
+
+        // When zoomed in, dragging empty space pans the image
+        if (this.zoomScale > 1.01 && (e.button === 0 || e.button === 1)) {
+          this.isPanning = true;
+          this.panMoved = false;
+          this.panStart = { x: e.clientX - this.panX, y: e.clientY - this.panY };
+          this.canvas.style.cursor = 'grabbing';
+          return;
+        }
       });
 
       window.addEventListener('mousemove', (e) => {
@@ -2920,6 +2977,18 @@ const ObjectCounter = {
         const scaleY = this.canvas.height / rect.height;
         const x = Math.max(0, Math.min(this.canvas.width, (e.clientX - rect.left) * scaleX));
         const y = Math.max(0, Math.min(this.canvas.height, (e.clientY - rect.top) * scaleY));
+
+        if (this.isPanning) {
+          const newPanX = e.clientX - this.panStart.x;
+          const newPanY = e.clientY - this.panStart.y;
+          if (Math.abs(newPanX - this.panX) > 2 || Math.abs(newPanY - this.panY) > 2) {
+            this.panMoved = true;
+          }
+          this.panX = newPanX;
+          this.panY = newPanY;
+          this.updateCanvasTransform();
+          return;
+        }
 
         if (this.isDraggingTag && this.draggedTagIndex >= 0 && this.draggedTagIndex < this.tags.length) {
           const dx = x - this.dragStartPos.x;
@@ -2948,6 +3017,12 @@ const ObjectCounter = {
       });
 
       window.addEventListener('mouseup', () => {
+        if (this.isPanning) {
+          this.isPanning = false;
+          if (this.canvas) {
+            this.canvas.style.cursor = this.zoomScale > 1.01 ? 'grab' : 'crosshair';
+          }
+        }
         if (this.isDraggingTag) {
           const moved = this.dragTagMoved;
           this.isDraggingTag = false;
@@ -2965,6 +3040,10 @@ const ObjectCounter = {
 
       this.canvas.addEventListener('click', (e) => {
         if (!this.currentImage) return;
+        if (this.panMoved) {
+          this.panMoved = false;
+          return;
+        }
         if (this.dragTagMoved) {
           this.dragTagMoved = false;
           return;
@@ -3009,11 +3088,54 @@ const ObjectCounter = {
     });
   },
 
+  setZoom(scale, focusX, focusY) {
+    if (!this.currentImage) return;
+    const oldScale = this.zoomScale;
+    const newScale = Math.max(0.5, Math.min(6.0, scale));
+    if (Math.abs(newScale - oldScale) < 0.001) return;
+
+    if (focusX !== undefined && focusY !== undefined) {
+      const ratio = newScale / oldScale;
+      this.panX = focusX - (focusX - this.panX) * ratio;
+      this.panY = focusY - (focusY - this.panY) * ratio;
+    }
+
+    this.zoomScale = newScale;
+    if (this.zoomScale <= 1.01) {
+      this.zoomScale = 1.0;
+      this.panX = 0;
+      this.panY = 0;
+    }
+    this.updateCanvasTransform();
+  },
+
+  updateCanvasTransform() {
+    if (!this.canvas) return;
+    if (this.zoomScale === 1.0 && this.panX === 0 && this.panY === 0) {
+      this.canvas.style.transform = 'none';
+    } else {
+      this.canvas.style.transform = `translate(${this.panX}px, ${this.panY}px) scale(${this.zoomScale})`;
+    }
+    const zoomText = document.getElementById('counterZoomLevel');
+    if (zoomText) {
+      zoomText.textContent = `${Math.round(this.zoomScale * 100)}%`;
+    }
+  },
+
+  resetZoom() {
+    this.zoomScale = 1.0;
+    this.panX = 0;
+    this.panY = 0;
+    this.updateCanvasTransform();
+  },
+
   removePhoto() {
     this.currentImage = null;
     this.imageWidth = 0;
     this.imageHeight = 0;
     this.tags = [];
+    this.resetZoom();
+    document.getElementById('counterZoomControls')?.style.setProperty('display', 'none');
     if (this.fileInput) this.fileInput.value = '';
     if (this.canvas) {
       this.canvas.style.display = 'none';
@@ -3056,6 +3178,8 @@ const ObjectCounter = {
         if (this.emptyState) this.emptyState.style.display = 'none';
         if (this.canvas) this.canvas.style.display = 'block';
         document.getElementById('counterDropZone')?.classList.add('has-image');
+        this.resetZoom();
+        document.getElementById('counterZoomControls')?.style.setProperty('display', 'flex');
 
         // Auto-estimate default object diameter based on image resolution
         const autoRadius = Math.max(12, Math.min(50, Math.round(Math.min(this.imageWidth, this.imageHeight) / 30)));
@@ -3839,12 +3963,9 @@ const ObjectCounter = {
   },
 
   getTagRadius() {
-    if (this.tagSize === 'small') return 7;
-    if (this.tagSize === 'medium') return 11;
-    if (this.tagSize === 'large') return 16;
-    // Auto Fit: proportional to object radius so it sits cleanly inside
-    const scaled = Math.round(this.objectRadius * 0.38);
-    return Math.max(6, Math.min(14, scaled));
+    // Proportional to object radius without restrictive capping - allows larger tag size!
+    const scaled = Math.round(this.objectRadius * 0.45);
+    return Math.max(7, Math.min(75, scaled));
   },
 
   updateUI() {
@@ -4000,21 +4121,23 @@ function switchMode(modeKey) {
     item.classList.toggle('active', item.dataset.mode === modeKey);
   });
 
-  // Mode title dictionary
+  // Mode title dictionary matching user menu names
   const titles = {
-    'standard': 'Calculator',
-    'feet-inches': 'Calculator',
-    'fraction-chart': 'Inch Fraction and Decimal Equivalents',
+    'standard': 'Standard',
     'scientific': 'Scientific',
-    'date-calc': 'Date calculation',
-    'area-takeoff': 'Area & Materials Takeoff',
-    'volume-concrete': 'Volume & Concrete',
-    'roof-stairs': 'Roof Pitch & Stairs',
-    'architect-scale': 'Architectural Scale Ruler',
-    'object-counter': 'Count Things (Image Counter)',
-    'gutter-calculator': 'Gutter & Downspout',
-    'revit-formula': 'Revit Formula',
-    'converter': 'Converter',
+    'feet-inches': 'Feet & Inches',
+    'architect-scale': 'Scale Ruler',
+    'converter': 'Unit Converter',
+    'revit-formula': 'Formulas',
+    'fraction-chart': 'Inch Fraction/Decimal Equivalent',
+    'area-takeoff': 'Area/Material Takeoff',
+    'volume-concrete': 'Volume/Concrete Takeoff',
+    'roof-pitch': 'Roof Rafter & Pitch',
+    'roof-stairs': 'Roof Rafter & Pitch',
+    'gutter-calculator': 'Roof Gutter & Downspout',
+    'stair-ramp': 'Stair & Ramp Slope',
+    'object-counter': 'Count Items',
+    'date-calc': 'Date Calculation',
     'settings': 'Settings'
   };
 
@@ -4072,6 +4195,10 @@ function switchMode(modeKey) {
       }
     } else if (modeKey === 'revit-formula') {
       RevitFormula.init();
+    } else if (modeKey === 'roof-pitch') {
+      RoofStairsCalc.calcRafter();
+    } else if (modeKey === 'stair-ramp') {
+      RoofStairsCalc.calcStairs();
     }
   }
 

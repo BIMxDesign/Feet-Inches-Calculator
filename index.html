@@ -16,7 +16,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
 
   <!-- Windows 11 Fluent Stylesheet -->
-  <link rel="stylesheet" href="style.css?v=74">
+  <link rel="stylesheet" href="style.css?v=78">
 </head>
 <body data-theme="light">
 
@@ -38,18 +38,44 @@
         </div>
 
         <div class="drawer-scrollable">
-          <!-- Section 1: Standard Calculator -->
+          <!-- Section 1: Math -->
           <div class="drawer-group">
-            <div class="drawer-group-title">Calculator</div>
+            <div class="drawer-group-title">Math</div>
 
+            <!-- Standard -->
             <button class="drawer-item active" data-mode="standard">
               <span class="item-indicator"></span>
               <span class="item-label">Standard</span>
             </button>
 
-            <button class="drawer-item" data-mode="date-calc">
+            <!-- Scientific -->
+            <button class="drawer-item" data-mode="scientific">
               <span class="item-indicator"></span>
-              <span class="item-label">Date calculation</span>
+              <span class="item-label">Scientific</span>
+            </button>
+
+            <!-- Feet & Inches -->
+            <button class="drawer-item" data-mode="feet-inches">
+              <span class="item-indicator"></span>
+              <span class="item-label">Feet &amp; Inches</span>
+            </button>
+
+            <!-- Scale Ruler -->
+            <button class="drawer-item" data-mode="architect-scale">
+              <span class="item-indicator"></span>
+              <span class="item-label">Scale Ruler</span>
+            </button>
+
+            <!-- Unit Converter -->
+            <button class="drawer-item" data-mode="converter">
+              <span class="item-indicator"></span>
+              <span class="item-label">Unit Converter</span>
+            </button>
+
+            <!-- Formulas -->
+            <button class="drawer-item" data-mode="revit-formula" id="drawerItemRevitFormula">
+              <span class="item-indicator"></span>
+              <span class="item-label">Formulas</span>
             </button>
           </div>
 
@@ -57,65 +83,46 @@
           <div class="drawer-group">
             <div class="drawer-group-title">Construction</div>
 
-            <!-- FEET & INCHES -->
-            <button class="drawer-item" data-mode="feet-inches">
-              <span class="item-indicator"></span>
-              <span class="item-label">Feet &amp; Inches</span>
-            </button>
-
-            <!-- INCH FRACTION AND DECIMAL EQUIVALENTS -->
+            <!-- Inch Fraction/Decimal Equivalent -->
             <button class="drawer-item" data-mode="fraction-chart">
               <span class="item-indicator"></span>
-              <span class="item-label">Inch Fraction and Decimal Equivalents</span>
+              <span class="item-label">Inch Fraction/Decimal Equivalent</span>
             </button>
 
-            <!-- ARCHITECT / CONSTRUCTION SPECIALIZED MODES -->
+            <!-- Area/Material Takeoff -->
             <button class="drawer-item" data-mode="area-takeoff">
               <span class="item-indicator"></span>
-              <span class="item-label">Area &amp; Materials Takeoff</span>
+              <span class="item-label">Area/Material Takeoff</span>
             </button>
 
+            <!-- Volume/Concrete Takeoff -->
             <button class="drawer-item" data-mode="volume-concrete">
               <span class="item-indicator"></span>
-              <span class="item-label">Volume &amp; Concrete Orders</span>
+              <span class="item-label">Volume/Concrete Takeoff</span>
             </button>
 
-            <button class="drawer-item" data-mode="roof-stairs">
+            <!-- Roof Rafter & Pitch -->
+            <button class="drawer-item" data-mode="roof-pitch">
               <span class="item-indicator"></span>
-              <span class="item-label">Roof Pitch &amp; Stairs Layout</span>
+              <span class="item-label">Roof Rafter &amp; Pitch</span>
             </button>
 
-            <button class="drawer-item" data-mode="architect-scale">
-              <span class="item-indicator"></span>
-              <span class="item-label">Architectural Scale Ruler</span>
-            </button>
-
-            <!-- COUNT THINGS (IMAGE OBJECT COUNTER / TAKEOFF) -->
-            <button class="drawer-item" data-mode="object-counter">
-              <span class="item-indicator"></span>
-              <span class="item-label">Count Things (Image Counter)</span>
-            </button>
-
-            <!-- GUTTER & DOWNSPOUT SIZING CALCULATOR (SMACNA & IBC/IPC Ch. 11) -->
+            <!-- Roof Gutter & Downspout -->
             <button class="drawer-item" data-mode="gutter-calculator" id="drawerItemGutterCalc">
               <span class="item-indicator"></span>
-              <span class="item-label">Gutter &amp; Downspout</span>
-            </button>
-          </div>
-
-          <!-- Section 3: Combined All-In-One Converter & BIM -->
-          <div class="drawer-group">
-            <div class="drawer-group-title">Converter</div>
-
-            <button class="drawer-item" data-mode="converter">
-              <span class="item-indicator"></span>
-              <span class="item-label">Converter</span>
+              <span class="item-label">Roof Gutter &amp; Downspout</span>
             </button>
 
-            <!-- REVIT FORMULA & GEOMETRY SOLVER TAB -->
-            <button class="drawer-item" data-mode="revit-formula" id="drawerItemRevitFormula">
+            <!-- Stair & Ramp Slope -->
+            <button class="drawer-item" data-mode="stair-ramp">
               <span class="item-indicator"></span>
-              <span class="item-label">Revit Formula</span>
+              <span class="item-label">Stair &amp; Ramp Slope</span>
+            </button>
+
+            <!-- Count Items -->
+            <button class="drawer-item" data-mode="object-counter">
+              <span class="item-indicator"></span>
+              <span class="item-label">Count Items</span>
             </button>
           </div>
         </div>
@@ -809,12 +816,12 @@
         </section>
 
         <!-- ==================================================== -->
-        <!-- MODE 7: ROOF PITCH & STAIRS                          -->
+        <!-- MODE: ROOF RAFTER & PITCH                            -->
         <!-- ==================================================== -->
-        <section id="view-roof-stairs" class="calc-view">
+        <section id="view-roof-pitch" class="calc-view">
           <div class="view-panel-scroll">
             <div class="fluent-card">
-              <h3 class="fluent-card-title">Roof Rafter & Pitch Calculator</h3>
+              <h3 class="fluent-card-title">Roof Rafter &amp; Pitch Calculator</h3>
               <div class="dim-inputs-grid">
                 <div class="dim-field-group">
                   <label class="fluent-label">Horizontal Run (Wall to Ridge):</label>
@@ -845,9 +852,16 @@
                 <div class="hero-subunits" id="rafterSubResult">Total Rise: 6′ 0″ · Plumb Cut: 26.6°</div>
               </div>
             </div>
+          </div>
+        </section>
 
+        <!-- ==================================================== -->
+        <!-- MODE: STAIR & RAMP SLOPE                             -->
+        <!-- ==================================================== -->
+        <section id="view-stair-ramp" class="calc-view">
+          <div class="view-panel-scroll">
             <div class="fluent-card">
-              <h3 class="fluent-card-title">Architectural Stair Layout (7-11 Code Rule)</h3>
+              <h3 class="fluent-card-title">Architectural Stair &amp; Ramp Slope Layout</h3>
               <div class="dim-inputs-grid">
                 <div class="dim-field-group">
                   <label class="fluent-label">Total Floor-to-Floor Rise:</label>
@@ -931,7 +945,7 @@
         <section id="view-object-counter" class="calc-view">
           <div class="view-panel-scroll object-counter-scroll">
             <div class="fluent-card counter-main-card">
-              <!-- Header Bar with Total Count and Per-Color Counter Breakdown -->
+              <!-- Header Bar: Combined Full Width & Center Aligned -->
               <div class="counter-header-bar">
                 <div class="counter-stats-container">
                   <div class="counter-stats-badge">
@@ -944,49 +958,73 @@
                 </div>
               </div>
 
-              <!-- Toolbar: File Upload & Manual Tag Actions -->
-              <div class="counter-toolbar">
-                <!-- Hidden File Input triggered by clicking the drop/upload area -->
+              <!-- Single Line Unified Controls Bar -->
+              <div class="counter-controls-bar">
                 <input type="file" id="counterImageInput" accept="image/*" style="display: none;">
 
-                <div class="counter-tools-right">
-                  <!-- Add Tag Mode Button (also allows dragging existing tags) -->
+                <div class="counter-controls-left">
+                  <!-- Diameter Control: Slider when wide, Dropdown when narrow -->
+                  <div class="tuning-item tuning-diameter-item">
+                    <label for="counterObjSize" class="tuning-label" title="Expected diameter of objects in pixels">Diameter:</label>
+                    <div class="diameter-slider-wrap">
+                      <input type="range" id="counterObjSize" min="10" max="250" value="38" class="tuning-slider">
+                      <span id="counterObjSizeVal" class="tuning-val">38px</span>
+                    </div>
+                    <div class="diameter-dropdown-wrap">
+                      <select id="counterObjSizeSelect" class="fluent-select counter-compact-select" title="Object Diameter / Tag Size">
+                        <option value="16">16px</option>
+                        <option value="24">24px</option>
+                        <option value="38" selected>38px</option>
+                        <option value="50">50px</option>
+                        <option value="75">75px</option>
+                        <option value="100">100px</option>
+                        <option value="140">140px</option>
+                        <option value="180">180px</option>
+                        <option value="250">250px</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <!-- Tag Color Control: Dots when wide, Dropdown when narrow -->
+                  <div class="tuning-item tuning-color-item">
+                    <label class="tuning-label">Color:</label>
+                    <div class="color-palette color-palette-wrap">
+                      <button type="button" class="color-dot active" data-color="#ef4444" style="background:#ef4444;" title="Red"></button>
+                      <button type="button" class="color-dot" data-color="#10b981" style="background:#10b981;" title="Green"></button>
+                      <button type="button" class="color-dot" data-color="#3b82f6" style="background:#3b82f6;" title="Blue"></button>
+                      <button type="button" class="color-dot" data-color="#f59e0b" style="background:#f59e0b;" title="Amber"></button>
+                      <button type="button" class="color-dot" data-color="#8b5cf6" style="background:#8b5cf6;" title="Purple"></button>
+                    </div>
+                    <div class="color-dropdown-wrap">
+                      <select id="counterColorSelect" class="fluent-select counter-compact-select" title="Tag Color">
+                        <option value="#ef4444" selected>Red</option>
+                        <option value="#10b981">Green</option>
+                        <option value="#3b82f6">Blue</option>
+                        <option value="#f59e0b">Amber</option>
+                        <option value="#8b5cf6">Purple</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <!-- Show Numbers Checkbox -->
+                  <div class="tuning-item tuning-numbers-item">
+                    <label class="tuning-checkbox-label">
+                      <input type="checkbox" id="counterShowNumbers" checked>
+                      <span>Numbers</span>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="counter-controls-right">
                   <button type="button" id="counterAddModeBtn" class="btn-counter-tool active" title="Click on image to add a tag, or drag existing tags to reposition">
                     Add Tag
                   </button>
-                  <!-- Delete Tag Mode Button -->
                   <button type="button" id="counterDelModeBtn" class="btn-counter-tool" title="Click on an existing tag to delete it">
                     Remove Tag
                   </button>
-                  <!-- Clear Button -->
                   <button type="button" id="counterClearBtn" class="btn-counter-tool" title="Clear all tags">
                     Clear
                   </button>
-                </div>
-              </div>
-
-              <!-- Tuning / Settings Strip -->
-              <div class="counter-tuning-bar">
-                <div class="tuning-item">
-                  <label for="counterObjSize" class="tuning-label" title="Expected diameter of objects in pixels">Diameter:</label>
-                  <input type="range" id="counterObjSize" min="14" max="140" value="38" class="tuning-slider">
-                  <span id="counterObjSizeVal" class="tuning-val">38px</span>
-                </div>
-                <div class="tuning-item">
-                  <label class="tuning-label">Tag Color:</label>
-                  <div class="color-palette">
-                    <button type="button" class="color-dot active" data-color="#ef4444" style="background:#ef4444;" title="Red"></button>
-                    <button type="button" class="color-dot" data-color="#10b981" style="background:#10b981;" title="Green"></button>
-                    <button type="button" class="color-dot" data-color="#3b82f6" style="background:#3b82f6;" title="Blue"></button>
-                    <button type="button" class="color-dot" data-color="#f59e0b" style="background:#f59e0b;" title="Amber"></button>
-                    <button type="button" class="color-dot" data-color="#8b5cf6" style="background:#8b5cf6;" title="Purple"></button>
-                  </div>
-                </div>
-                <div class="tuning-item">
-                  <label class="tuning-checkbox-label">
-                    <input type="checkbox" id="counterShowNumbers" checked>
-                    <span>Show Numbers</span>
-                  </label>
                 </div>
               </div>
 
@@ -994,6 +1032,14 @@
               <div class="counter-canvas-container" id="counterDropZone">
                 <div class="canvas-scroll-wrap">
                   <canvas id="counterDisplayCanvas" width="900" height="520" style="display: none;"></canvas>
+                </div>
+
+                <!-- Floating Zoom Controls -->
+                <div class="counter-zoom-controls" id="counterZoomControls" style="display: none;">
+                  <button type="button" id="counterZoomOutBtn" class="btn-zoom" title="Zoom Out">−</button>
+                  <span id="counterZoomLevel" class="zoom-level-text">100%</span>
+                  <button type="button" id="counterZoomInBtn" class="btn-zoom" title="Zoom In">+</button>
+                  <button type="button" id="counterZoomResetBtn" class="btn-zoom-reset" title="Fit to Screen">Fit</button>
                 </div>
 
                 <!-- Empty state placeholder when no image is loaded -->
@@ -1533,7 +1579,7 @@
               <div class="gutter-inputs-col">
                 
                 <!-- Card 1: Location, Rainfall, Roof Geometry, Dimensions & Pitch -->
-                <div class="fluent-card gutter-card gutter-form-card">
+                <div class="fluent-card gutter-card gutter-form-card" id="gutterCardFootprint">
                   
                   <!-- Row 1: State / City -->
                   <div class="gutter-inline-field-row">
@@ -1656,41 +1702,41 @@
                     <label class="gutter-inline-label">Roof Geometry Type:</label>
                     <div class="gutter-shape-pills" id="gutterRoofShapeGroup">
                       <button type="button" class="gutter-shape-btn gutter-shape-pill active" data-shape="gable">Gable</button>
-                      <button type="button" class="gutter-shape-btn gutter-shape-pill" data-shape="hip">Hip (4-Way)</button>
-                      <button type="button" class="gutter-shape-btn gutter-shape-pill" data-shape="shed">Shed (Monoslope)</button>
-                      <button type="button" class="gutter-shape-btn gutter-shape-pill" data-shape="flat">Flat / Parapet</button>
+                      <button type="button" class="gutter-shape-btn gutter-shape-pill" data-shape="hip">Hip</button>
+                      <button type="button" class="gutter-shape-btn gutter-shape-pill" data-shape="shed">Shed</button>
+                      <button type="button" class="gutter-shape-btn gutter-shape-pill" data-shape="flat">Flat</button>
                     </div>
                   </div>
 
                   <!-- Row 5: Dimensions (Width & Length) -->
-                  <div class="gutter-dims-inline-row">
-                    <div class="gutter-dim-item">
-                      <label class="gutter-inline-label" for="gutterRoofWidth">Roof Plan Width:</label>
+                  <div class="gutter-inline-field-row gutter-dims-row">
+                    <label class="gutter-inline-label" for="gutterRoofWidth">Roof Plan Width:</label>
+                    <div class="gutter-dims-controls">
                       <input type="text" id="gutterRoofWidth" class="gutter-input-compact" value="40">
                       <span class="unit-text">ft.</span>
-                    </div>
-                    <div class="gutter-dim-item">
-                      <label class="gutter-inline-label" for="gutterRoofLength">Roof Plan Length:</label>
+                      <span class="gutter-dims-sep">Roof Plan Length:</span>
                       <input type="text" id="gutterRoofLength" class="gutter-input-compact" value="60">
                       <span class="unit-text">ft.</span>
                     </div>
                   </div>
 
                   <!-- Row 6: Roof Slope / Pitch -->
-                  <div class="gutter-pitch-inline-row">
-                    <div class="gutter-pitch-input-group">
-                      <label class="gutter-inline-label" for="gutterPitchInput">Roof Slope / Pitch (Rise in 12):</label>
-                      <input type="number" id="gutterPitchInput" class="gutter-input-compact" value="4" min="0" max="24" step="0.5">
-                      <span class="unit-text">in./ft.</span>
-                    </div>
-                    <div class="gutter-pitch-pills-wrap">
-                      <div class="gutter-quick-pitch-pills" id="gutterQuickPitchPills">
-                        <button type="button" class="gutter-quick-pitch" data-pitch="0">Flat (0)</button>
-                        <button type="button" class="gutter-quick-pitch" data-pitch="3">3:12</button>
-                        <button type="button" class="gutter-quick-pitch active" data-pitch="4">4:12</button>
-                        <button type="button" class="gutter-quick-pitch" data-pitch="6">6:12</button>
-                        <button type="button" class="gutter-quick-pitch" data-pitch="8">8:12</button>
-                        <button type="button" class="gutter-quick-pitch" data-pitch="12">12:12</button>
+                  <div class="gutter-inline-field-row gutter-pitch-row">
+                    <label class="gutter-inline-label" for="gutterPitchInput">Roof Slope / Pitch:</label>
+                    <div class="gutter-pitch-controls-wrap">
+                      <div class="gutter-pitch-top-bar">
+                        <div class="gutter-pitch-input-box">
+                          <input type="number" id="gutterPitchInput" class="gutter-input-compact" value="4" min="0" max="24" step="0.5">
+                          <span class="unit-text">in./ft.</span>
+                        </div>
+                        <div class="gutter-quick-pitch-pills" id="gutterQuickPitchPills">
+                          <button type="button" class="gutter-quick-pitch" data-pitch="0">Flat</button>
+                          <button type="button" class="gutter-quick-pitch" data-pitch="3">3:12</button>
+                          <button type="button" class="gutter-quick-pitch active" data-pitch="4">4:12</button>
+                          <button type="button" class="gutter-quick-pitch" data-pitch="6">6:12</button>
+                          <button type="button" class="gutter-quick-pitch" data-pitch="8">8:12</button>
+                          <button type="button" class="gutter-quick-pitch" data-pitch="12">12:12</button>
+                        </div>
                       </div>
                       <div class="gutter-pitch-factor-subtext" id="gutterPitchFactorText">SMACNA Multiplier: <strong>1.05</strong> (4/12 to 5/12)</div>
                     </div>
@@ -1975,6 +2021,6 @@
   <div id="toastNotification" class="win-toast" role="status" aria-live="polite"></div>
 
   <!-- Application Script -->
-  <script src="app.js?v=74"></script>
+  <script src="app.js?v=78"></script>
 </body>
 </html>
