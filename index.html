@@ -16,7 +16,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
 
   <!-- Windows 11 Fluent Stylesheet -->
-  <link rel="stylesheet" href="style.css?v=80">
+  <link rel="stylesheet" href="style.css?v=82">
 </head>
 <body data-theme="light">
 
@@ -344,65 +344,7 @@
             </div>
           </div>
 
-          <!-- ==================================================== -->
-          <!-- ARCHITECT SCALE & STEEL TAPE MEASURE TOOL CARD       -->
-          <!-- Dedicated card container for Scale & Tape Measure   -->
-          <!-- ==================================================== -->
-          <div class="arch-tools-card" id="archTapeCard">
-            <div class="arch-tools-card-header">
-              <div class="scale-selector-wrap">
-                <label for="archScaleSelect" class="scale-label">Drawing Scale:</label>
-                <select id="archScaleSelect" class="arch-mini-select">
-                  <option value="1">Full Scale (1 : 1)</option>
-                  <option value="48" selected>1/4″ = 1′-0″ (1 : 48)</option>
-                  <option value="96">1/8″ = 1′-0″ (1 : 96)</option>
-                  <option value="64">3/16″ = 1′-0″ (1 : 64)</option>
-                  <option value="32">3/8″ = 1′-0″ (1 : 32)</option>
-                  <option value="24">1/2″ = 1′-0″ (1 : 24)</option>
-                  <option value="16">3/4″ = 1′-0″ (1 : 16)</option>
-                  <option value="12">1″ = 1′-0″ (1 : 12)</option>
-                  <option value="8">1-1/2″ = 1′-0″ (1 : 8)</option>
-                  <option value="4">3″ = 1′-0″ (1 : 4)</option>
-                  <option value="50">1 : 50 Metric</option>
-                  <option value="100">1 : 100 Metric</option>
-                  <option value="200">1 : 200 Metric</option>
-                  <option value="__custom__">Add Custom Scale...</option>
-                </select>
-              </div>
-
-              <div class="arch-tools-right">
-                <div class="scale-result-wrap">
-                  <span class="scale-paper-label">Paper Dim:</span>
-                  <span id="archPaperDim" class="scale-paper-val">0″</span>
-                </div>
-                <button type="button" id="toggleTapeBtn" class="btn-pill-subtle active" title="Show/Hide Steel Tape Measure">
-                  Tape View
-                </button>
-              </div>
-            </div>
-
-            <!-- Interactive Steel Tape Measure Visualizer -->
-            <div id="archTapeWidget" class="tape-widget-expanded">
-              <div class="tape-canvas-wrap">
-                <canvas id="archTapeCanvas" width="800" height="96"></canvas>
-              </div>
-              <div class="tape-legend">
-                <!-- Interactive Framing Stud Selector Moved Here from Top Bar -->
-                <div class="leg-item leg-stud-interactive" id="tapeStudLegendWrap" title="Click to choose framing stud size">
-                  <span class="dot stud" id="tapeStudLegendDot"></span>
-                  <select id="archStudSelect" class="legend-stud-select" title="Select Framing Stud Spacing">
-                    <option value="16" selected>16″ Framing Stud</option>
-                    <option value="24">24″ Framing Stud</option>
-                    <option value="12">12″ Framing Stud</option>
-                    <option value="19.2">19.2″ Truss Mark</option>
-                    <option value="0">Off (No Studs)</option>
-                  </select>
-                </div>
-                <span class="leg-item"><span class="dot foot"></span> 12″ Foot Mark</span>
-                <span class="leg-item"><span class="dot target"></span> Target Dimension</span>
-              </div>
-            </div>
-          </div>
+          
 
           <!-- Quick Fractions Strip -->
           <div class="arch-quick-fractions" role="group" aria-label="Quick fraction buttons">
@@ -890,6 +832,67 @@
         <!-- ==================================================== -->
         <section id="view-architect-scale" class="calc-view">
           <div class="view-panel-scroll">
+            <!-- Interactive Steel Tape Measure Visualizer Card (Moved from Calculator View) -->
+            <!-- ==================================================== -->
+                      <!-- ARCHITECT SCALE & STEEL TAPE MEASURE TOOL CARD       -->
+                      <!-- Dedicated card container for Scale & Tape Measure   -->
+                      <!-- ==================================================== -->
+                      <div class="arch-tools-card" id="archTapeCard">
+                        <div class="arch-tools-card-header">
+                          <div class="scale-selector-wrap">
+                            <label for="archScaleSelect" class="scale-label">Drawing Scale:</label>
+                            <select id="archScaleSelect" class="arch-mini-select">
+                              <option value="1">Full Scale (1 : 1)</option>
+                              <option value="48" selected>1/4″ = 1′-0″ (1 : 48)</option>
+                              <option value="96">1/8″ = 1′-0″ (1 : 96)</option>
+                              <option value="64">3/16″ = 1′-0″ (1 : 64)</option>
+                              <option value="32">3/8″ = 1′-0″ (1 : 32)</option>
+                              <option value="24">1/2″ = 1′-0″ (1 : 24)</option>
+                              <option value="16">3/4″ = 1′-0″ (1 : 16)</option>
+                              <option value="12">1″ = 1′-0″ (1 : 12)</option>
+                              <option value="8">1-1/2″ = 1′-0″ (1 : 8)</option>
+                              <option value="4">3″ = 1′-0″ (1 : 4)</option>
+                              <option value="50">1 : 50 Metric</option>
+                              <option value="100">1 : 100 Metric</option>
+                              <option value="200">1 : 200 Metric</option>
+                              <option value="__custom__">Add Custom Scale...</option>
+                            </select>
+                          </div>
+            
+                          <div class="arch-tools-right">
+                            <div class="scale-result-wrap">
+                              <span class="scale-paper-label">Paper Dim:</span>
+                              <span id="archPaperDim" class="scale-paper-val">0″</span>
+                            </div>
+                            <button type="button" id="toggleTapeBtn" class="btn-pill-subtle active" title="Show/Hide Steel Tape Measure">
+                              Tape View
+                            </button>
+                          </div>
+                        </div>
+            
+                        <!-- Interactive Steel Tape Measure Visualizer -->
+                        <div id="archTapeWidget" class="tape-widget-expanded">
+                          <div class="tape-canvas-wrap">
+                            <canvas id="archTapeCanvas" width="800" height="96"></canvas>
+                          </div>
+                          <div class="tape-legend">
+                            <!-- Interactive Framing Stud Selector Moved Here from Top Bar -->
+                            <div class="leg-item leg-stud-interactive" id="tapeStudLegendWrap" title="Click to choose framing stud size">
+                              <span class="dot stud" id="tapeStudLegendDot"></span>
+                              <select id="archStudSelect" class="legend-stud-select" title="Select Framing Stud Spacing">
+                                <option value="16" selected>16″ Framing Stud</option>
+                                <option value="24">24″ Framing Stud</option>
+                                <option value="12">12″ Framing Stud</option>
+                                <option value="19.2">19.2″ Truss Mark</option>
+                                <option value="0">Off (No Studs)</option>
+                              </select>
+                            </div>
+                            <span class="leg-item"><span class="dot foot"></span> 12″ Foot Mark</span>
+                            <span class="leg-item"><span class="dot target"></span> Target Dimension</span>
+                          </div>
+                        </div>
+                      </div>
+
             <div class="fluent-card">
               <h3 class="fluent-card-title">Architectural Drawing Scale Converter</h3>
               <p class="fluent-card-subtitle">Convert plan drawing measurements to real-world construction dimensions and vice-versa</p>
@@ -2335,6 +2338,6 @@
   <div id="toastNotification" class="win-toast" role="status" aria-live="polite"></div>
 
   <!-- Application Script -->
-  <script src="app.js?v=80"></script>
+  <script src="app.js?v=82"></script>
 </body>
 </html>

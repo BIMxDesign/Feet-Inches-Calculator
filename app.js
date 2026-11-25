@@ -1857,15 +1857,25 @@ const RoofStairs = {
 // 11. ARCHITECTURAL SCALE TOOL
 // ==========================================================================
 const ScaleTool = {
+  isInitialized: false,
+
   init() {
     const scaleSelect = document.getElementById('scaleSelectTool');
     const paperIn = document.getElementById('scalePaperInches');
     const realFt = document.getElementById('scaleRealFt');
     const realIn = document.getElementById('scaleRealIn');
+    const archScaleSelect = document.getElementById('archScaleSelect');
 
-    const update = () => {
-      const scale = parseFloat(scaleSelect?.value) || 48;
-      
+    const update = (source) => {
+      const scale = parseFloat(scaleSelect?.value) || parseFloat(archScaleSelect?.value) || 48;
+      AppState.arch.scale = scale;
+      if (archScaleSelect && archScaleSelect.value !== String(scale)) {
+        archScaleSelect.value = String(scale);
+      }
+      if (scaleSelect && scaleSelect.value !== String(scale)) {
+        scaleSelect.value = String(scale);
+      }
+
       // Paper -> Real
       const pIn = parseFloat(paperIn?.value) || 0;
       const realTotalInches = pIn * scale;
@@ -1884,14 +1894,36 @@ const ScaleTool = {
       if (toPaperRes) {
         toPaperRes.innerHTML = `Drawing Size: <strong>${MathEngine.formatTotalInchesFrac(paperDimInches, 32)}</strong> (${paperDimInches.toFixed(3)} inches on blueprint)`;
       }
+
+      // Sync target dimension with Steel Tape View
+      if (source === 'paper') {
+        AppState.arch.totalInches = realTotalInches;
+      } else if (source === 'real') {
+        AppState.arch.totalInches = realInches;
+      }
+
+      if (typeof FeetInchesCalc !== 'undefined') {
+        if (FeetInchesCalc.updatePaperDim) FeetInchesCalc.updatePaperDim();
+        if (FeetInchesCalc.renderTape) FeetInchesCalc.renderTape();
+      }
     };
 
-    if (scaleSelect) scaleSelect.addEventListener('change', update);
-    if (paperIn) paperIn.addEventListener('input', update);
-    if (realFt) realFt.addEventListener('input', update);
-    if (realIn) realIn.addEventListener('input', update);
+    if (!this.isInitialized) {
+      this.isInitialized = true;
+      if (scaleSelect) scaleSelect.addEventListener('change', () => update('scale'));
+      if (paperIn) paperIn.addEventListener('input', () => update('paper'));
+      if (realFt) realFt.addEventListener('input', () => update('real'));
+      if (realIn) realIn.addEventListener('input', () => update('real'));
 
-    update();
+      if (archScaleSelect) {
+        archScaleSelect.addEventListener('change', () => {
+          if (scaleSelect) scaleSelect.value = archScaleSelect.value;
+          update('scale');
+        });
+      }
+    }
+
+    update('init');
   }
 };
 
@@ -4182,7 +4214,14 @@ function switchMode(modeKey) {
   } else {
     const targetView = document.getElementById(`view-${modeKey}`);
     if (targetView) targetView.classList.add('active');
-    if (modeKey === 'fraction-chart') {
+    if (modeKey === 'architect-scale') {
+      ScaleTool.init();
+      setTimeout(() => {
+        if (typeof FeetInchesCalc !== 'undefined' && FeetInchesCalc.renderTape) {
+          FeetInchesCalc.renderTape();
+        }
+      }, 50);
+    } else if (modeKey === 'fraction-chart') {
       setTimeout(() => {
         document.getElementById('fractionSearchInput')?.focus();
       }, 100);

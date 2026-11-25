@@ -7111,3 +7111,23 @@ body.dark-theme .patgen-stat-chip.chip-highlight {
 .guide-steps li {
   margin-bottom: 3px;
 }
+
+
+/* ==================================================== */
+/* SCALE RULER VIEW & TAPE MEASURE CARD STYLES          */
+/* ==================================================== */
+#view-architect-scale .view-panel-scroll {
+  padding: 16px 20px 40px;
+  max-width: 860px;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
+#view-architect-scale .arch-tools-card {
+  margin: 0 0 16px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  background: var(--bg-card);
+}
